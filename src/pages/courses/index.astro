@@ -62,12 +62,20 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 				<form id="course-form" class="form-grid">
 					<label class="form-field form-field-wide">
 						<span>Qualification name</span>
-						<select name="qualification" id="course-qualification" required>
-							<option value="">Select a registered qualification</option>
+						<input
+							name="qualificationName"
+							id="course-qualification"
+							list="course-qualification-options"
+							required
+							autocomplete="off"
+							placeholder="Type at least 4 letters"
+						/>
+						<datalist id="course-qualification-options">
 							{qualifications.map((qualification) => (
-								<option value={qualification.id}>{qualification.name}{qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}</option>
+								<option value={`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`} />
 							))}
-						</select>
+						</datalist>
+						<input type="hidden" name="qualification" id="course-qualification-id" />
 					</label>
 					<label class="form-field">
 						<span>Degree type</span>
@@ -155,6 +163,8 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 	const status = document.querySelector('#course-status');
 	const search = document.querySelector('#course-search');
 	const qualificationSelect = document.querySelector('#course-qualification');
+	const qualificationIdInput = document.querySelector('#course-qualification-id');
+	const qualificationOptions = document.querySelector('#course-qualification-options');
 	const institutionSelect = document.querySelector('#course-institution');
 	const qualificationType = document.querySelector('#course-qualification-type');
 	const minimumAps = document.querySelector('#course-min-aps');
@@ -162,10 +172,14 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 	const catalogue = window.edugrindCatalogue;
 	let shortlist = [];
 
-	qualificationSelect.addEventListener('change', () => {
-		const qualification = catalogue.qualifications.find((entry) => entry.id === qualificationSelect.value);
+	let qualificationSearchTimer;
+	const qualificationLabel = (qualification) =>
+		`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`;
+
+	const selectQualification = (qualification) => {
 		institutionSelect.replaceChildren();
 		institutionSelect.disabled = !qualification;
+		qualificationIdInput.value = qualification?.id ?? '';
 
 		qualificationType.value = qualification?.qualification_type || '';
 		minimumAps.value = qualification?.minimum_aps == null ? '' : String(qualification.minimum_aps);
@@ -194,6 +208,72 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 				institution.name,
 			));
 		}
+	};
+
+	const updateQualificationOptions = (matches) => {
+		qualificationOptions.replaceChildren();
+		for (const qualification of matches) {
+			const option = document.createElement('option');
+			option.value = qualificationLabel(qualification);
+			qualificationOptions.append(option);
+		}
+	};
+
+	qualificationSelect.addEventListener('input', () => {
+		const text = qualificationSelect.value.trim();
+		clearTimeout(qualificationSearchTimer);
+		qualificationIdInput.value = '';
+
+		const exact = catalogue.qualifications.find((qualification) =>
+			qualificationLabel(qualification).toLocaleLowerCase() === text.toLocaleLowerCase()
+		);
+		if (exact) {
+			selectQualification(exact);
+			return;
+		}
+
+		selectQualification(null);
+		if (text.length < 4) {
+			updateQualificationOptions(
+				catalogue.qualifications
+					.filter((qualification) => qualification.name.toLocaleLowerCase().includes(text.toLocaleLowerCase()))
+					.slice(0, 30)
+			);
+			return;
+		}
+
+		qualificationSearchTimer = setTimeout(async () => {
+			const localMatches = catalogue.qualifications
+				.filter((qualification) => qualification.name.toLocaleLowerCase().startsWith(text.toLocaleLowerCase()))
+				.slice(0, 50);
+			if (!supabase) {
+				updateQualificationOptions(localMatches);
+				return;
+			}
+			const { data, error } = await supabase
+				.from('qualifications')
+				.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+				.eq('is_active', true)
+				.ilike('name', `${text}%`)
+				.order('name')
+				.limit(50);
+			if (error) return;
+			const matches = data ?? [];
+			for (const qualification of matches) {
+				if (!catalogue.qualifications.some((entry) => entry.id === qualification.id)) {
+					catalogue.qualifications.push(qualification);
+				}
+			}
+			updateQualificationOptions(matches);
+		}, 250);
+	});
+
+	qualificationSelect.addEventListener('change', () => {
+		const text = qualificationSelect.value.trim();
+		const exact = catalogue.qualifications.find((qualification) =>
+			qualificationLabel(qualification).toLocaleLowerCase() === text.toLocaleLowerCase()
+		);
+		selectQualification(exact ?? null);
 	});
 
 	const saveCourseForComparison = (course) => {
