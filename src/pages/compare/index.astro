@@ -32,9 +32,14 @@ import Layout from '../../layouts/Layout.astro';
 	const getItems = () => {
 		const raw = localStorage.getItem(KEY);
 		if (!raw) return [];
-		const parsed = JSON.parse(raw);
-		if (!Array.isArray(parsed)) throw new Error('Saved comparison must be a list.');
-		return parsed.slice(0, 3);
+		try {
+			const parsed = JSON.parse(raw);
+			if (!Array.isArray(parsed)) return [];
+			return parsed.slice(0, 3);
+		} catch {
+			localStorage.removeItem(KEY);
+			return [];
+		}
 	};
 
 	const render = () => {

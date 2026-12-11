@@ -21,6 +21,26 @@ const programmeResult = supabase
 		.limit(500)
 	: { data: [] };
 const programmes = programmeResult.data ?? [];
+
+const qualificationResult = supabase
+	? await supabase
+		.from('qualifications')
+		.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+		.eq('is_active', true)
+		.order('name')
+		.limit(10000)
+	: { data: [] };
+const qualifications = qualificationResult.data ?? [];
+
+const offeringResult = supabase
+	? await supabase
+		.from('institution_qualification_offerings')
+		.select('qualification_id,institution_id,source_url,is_active,institutions(id,name,province,abbreviation,website,source_url,status)')
+		.eq('is_active', true)
+	: { data: [] };
+const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
+	offering.institutions && offering.institutions.status !== 'inactive'
+);
 ---
 
 <Layout title="Find Courses" description="Build a private course shortlist from requirements you have checked on official institution websites.">
@@ -28,12 +48,12 @@ const programmes = programmeResult.data ?? [];
 		<header class="tool-page-header">
 			<p class="section-kicker">Study planning · Course finder</p>
 			<h1>Find and compare courses</h1>
-			<p class="section-description">Choose a qualification from the Supabase catalogue or enter additional details you have verified on an official institution page.</p>
+			<p class="section-description">Select a registered qualification, then choose an institution that currently offers it.</p>
 		</header>
 
 		<div class="notice notice-warning">
-			<strong>Course details are user-entered.</strong>
-			<span>We do not publish unverified APS cut-offs, course fees, or admission claims. Check each qualification on its official institution page before relying on your notes.</span>
+			<strong>Qualification records come from SAQA.</strong>
+			<span>Degree type, NQF level, duration and minimum APS shown here come from the qualification register. Institution offering and tuition details must be confirmed on the institution's official page.</span>
 		</div>
 
 		<div class="tool-layout">
@@ -42,16 +62,29 @@ const programmes = programmeResult.data ?? [];
 				<form id="course-form" class="form-grid">
 					<label class="form-field form-field-wide">
 						<span>Qualification name</span>
-						<input name="title" id="course-title" list="course-programmes" required maxlength="120" placeholder="Choose or enter a qualification" />
-						<datalist id="course-programmes">
-							{programmes.map((programme) => <option value={programme.name}>{programme.qualification_type}</option>)}
-						</datalist>
+						<select name="qualification" id="course-qualification" required>
+							<option value="">Select a registered qualification</option>
+							{qualifications.map((qualification) => (
+								<option value={qualification.id}>{qualification.name}{qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}</option>
+							))}
+						</select>
 					</label>
 					<label class="form-field">
-						<span>Institution</span>
-						<select name="institution" id="course-institution" required>
-							<option value="">Choose an institution</option>
-							{institutions.map((institution) => <option value={institution.name}>{institution.name}{institution.abbreviation && ` (${institution.abbreviation})`}</option>)}
+						<span>Degree type</span>
+						<input name="qualificationType" id="course-qualification-type" readonly placeholder="Selected from qualification record" />
+					</label>
+					<label class="form-field">
+						<span>Minimum APS score</span>
+						<input name="minAps" id="course-min-aps" readonly placeholder="Available from qualification record" />
+					</label>
+					<label class="form-field">
+						<span>Duration</span>
+						<input name="duration" id="course-duration" readonly placeholder="Available from qualification record" />
+					</label>
+					<label class="form-field form-field-wide">
+						<span>Institution offering this qualification</span>
+						<select name="institution" id="course-institution" required disabled>
+							<option value="">Select a qualification first</option>
 						</select>
 					</label>
 					<label class="form-field">
@@ -59,23 +92,8 @@ const programmes = programmeResult.data ?? [];
 						<input name="field" maxlength="80" placeholder="e.g. Engineering" />
 					</label>
 					<label class="form-field">
-						<span>Qualification type</span>
-						<select name="qualificationType">
-							<option>Degree</option><option>Diploma</option><option>Higher certificate</option>
-							<option>Certificate</option><option>TVET programme</option><option>Other</option>
-						</select>
-					</label>
-					<label class="form-field">
-						<span>Duration (as published)</span>
-						<input name="duration" maxlength="40" placeholder="e.g. 3 years" />
-					</label>
-					<label class="form-field">
 						<span>Estimated annual tuition (R, optional)</span>
 						<input name="tuition" type="number" min="0" step="100" placeholder="Your own verified estimate" />
-					</label>
-					<label class="form-field">
-						<span>Minimum APS (optional)</span>
-						<input name="minAps" type="number" min="0" max="100" step="1" placeholder="Only enter the institution's stated score" />
 					</label>
 					<label class="form-field">
 						<span>Your APS (same institution's method)</span>
@@ -124,8 +142,8 @@ const programmes = programmeResult.data ?? [];
 	</section>
 </Layout>
 
-<script define:vars={{ institutions, programmes }}>
-	window.edugrindCatalogue = { institutions, programmes };
+<script define:vars={{ institutions, programmes, qualifications, qualificationOfferings }}>
+	window.edugrindCatalogue = { institutions, programmes, qualifications, qualificationOfferings };
 </script>
 
 <script>
@@ -136,8 +154,71 @@ const programmes = programmeResult.data ?? [];
 	const courseList = document.querySelector('#course-list');
 	const status = document.querySelector('#course-status');
 	const search = document.querySelector('#course-search');
+	const qualificationSelect = document.querySelector('#course-qualification');
+	const institutionSelect = document.querySelector('#course-institution');
+	const qualificationType = document.querySelector('#course-qualification-type');
+	const minimumAps = document.querySelector('#course-min-aps');
+	const duration = document.querySelector('#course-duration');
 	const catalogue = window.edugrindCatalogue;
 	let shortlist = [];
+
+	qualificationSelect.addEventListener('change', () => {
+		const qualification = catalogue.qualifications.find((entry) => entry.id === qualificationSelect.value);
+		institutionSelect.replaceChildren();
+		institutionSelect.disabled = !qualification;
+
+		qualificationType.value = qualification?.qualification_type || '';
+		minimumAps.value = qualification?.minimum_aps == null ? '' : String(qualification.minimum_aps);
+		duration.value = qualification?.duration_years == null
+			? ''
+			: `${qualification.duration_years} year${Number(qualification.duration_years) === 1 ? '' : 's'}`;
+
+		if (!qualification) {
+			institutionSelect.append(new Option('Select a qualification first', ''));
+			return;
+		}
+
+		const offerings = catalogue.qualificationOfferings
+			.filter((offering) => offering.qualification_id === qualification.id)
+			.map((offering) => offering.institutions)
+			.filter(Boolean)
+			.sort((a, b) => a.name.localeCompare(b.name));
+
+		institutionSelect.append(new Option(
+			offerings.length ? 'Select an institution' : 'No active institution is registered for this qualification',
+			'',
+		));
+		for (const institution of offerings) {
+			institutionSelect.append(new Option(
+				`${institution.name}${institution.abbreviation ? ` (${institution.abbreviation})` : ''}`,
+				institution.name,
+			));
+		}
+	});
+
+	const saveCourseForComparison = (course) => {
+		const key = 'edugrind-compare';
+		let items = [];
+		try {
+			const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+			items = Array.isArray(parsed) ? parsed : [];
+		} catch {
+			items = [];
+		}
+		if (items.some((item) => item.id === course.id)) {
+			return { added: false, reason: 'This course is already in your comparison.' };
+		}
+		if (items.length >= 3) {
+			return { added: false, reason: 'Comparison is limited to three options. Remove one on the comparison page first.' };
+		}
+		items.push(course);
+		try {
+			localStorage.setItem(key, JSON.stringify(items));
+			return { added: true, reason: 'Added to your comparison.' };
+		} catch {
+			return { added: false, reason: 'This browser could not save the comparison. Check storage permissions and try again.' };
+		}
+	};
 
 	const loadShortlist = async () => {
 		if (!supabase) {
@@ -148,7 +229,7 @@ const programmes = programmeResult.data ?? [];
 			const user = await getEduGrindGuest();
 			const { data, error } = await supabase
 				.from('student_shortlists')
-				.select('id,programme_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id)')
+				.select('id,programme_id,qualification_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id),qualifications(id,name,qualification_type,nqf_level,duration_years,minimum_aps,saqa_url,source_url)')
 				.eq('user_id', user.id)
 				.order('added_at', { ascending: false });
 			if (error) throw error;
@@ -164,8 +245,9 @@ const programmes = programmeResult.data ?? [];
 		courseList.replaceChildren();
 		const matches = shortlist.filter((item) => {
 			const programme = item.programmes;
+			const qualification = item.qualifications;
 			const institution = catalogue.institutions.find((entry) => entry.id === programme?.institution_id);
-			return `${programme?.name ?? ''} ${institution?.name ?? ''}`.toLocaleLowerCase().includes(query);
+			return `${qualification?.name ?? programme?.name ?? ''} ${institution?.name ?? ''} ${item.notes ?? ''}`.toLocaleLowerCase().includes(query);
 		});
 		if (matches.length === 0) {
 			const empty = document.createElement('p');
@@ -177,23 +259,25 @@ const programmes = programmeResult.data ?? [];
 
 		for (const item of matches) {
 			const programme = item.programmes;
+			const qualification = item.qualifications;
 			const institution = catalogue.institutions.find((entry) => entry.id === programme?.institution_id);
 			const card = document.createElement('article');
 			card.className = 'saved-course-card';
 			const heading = document.createElement('div');
 			heading.className = 'saved-course-heading';
 			const title = document.createElement('h3');
-			title.textContent = programme?.name ?? 'Saved programme';
+			title.textContent = qualification?.name ?? programme?.name ?? 'Saved programme';
 			const institutionName = document.createElement('p');
-			institutionName.textContent = institution?.name ?? 'Institution not recorded';
+			institutionName.textContent = institution?.name ?? item.notes?.match(/Institution:\s*(.+)/)?.[1] ?? 'Institution not recorded';
 			heading.append(title, institutionName);
 
 			const details = document.createElement('dl');
 			details.className = 'course-details';
 			for (const [label, value] of [
-				['Type', programme?.qualification_type],
-				['NQF level', programme?.nqf_level],
-				['Duration', programme?.duration_years ? `${programme.duration_years} year(s)` : 'Not recorded'],
+				['Type', qualification?.qualification_type ?? programme?.qualification_type],
+				['NQF level', qualification?.nqf_level ?? programme?.nqf_level],
+				['Minimum APS', qualification?.minimum_aps],
+				['Duration', (qualification?.duration_years ?? programme?.duration_years) ? `${qualification?.duration_years ?? programme?.duration_years} year(s)` : 'Not recorded'],
 				['Notes', item.notes || 'None'],
 			]) {
 				const wrapper = document.createElement('div');
@@ -207,33 +291,57 @@ const programmes = programmeResult.data ?? [];
 
 			const actions = document.createElement('div');
 			actions.className = 'card-actions';
-			if (programme?.source_url) {
+			const compareButton = document.createElement('button');
+			compareButton.className = 'button button-outline';
+			compareButton.type = 'button';
+			compareButton.textContent = 'Add to comparison';
+			compareButton.addEventListener('click', () => {
+				const result = saveCourseForComparison({
+					id: `course-${qualification?.id ?? programme?.id ?? item.id}`,
+					kind: 'course',
+					title: qualification?.name ?? programme?.name ?? 'Saved programme',
+					institution: institution?.name ?? item.notes?.match(/Institution:\s*(.+)/)?.[1] ?? 'Institution not recorded',
+					province: institution?.province ?? 'Not recorded',
+					aps: qualification?.minimum_aps == null ? 'Not recorded in qualification register' : String(qualification.minimum_aps),
+					subjects: item.notes || 'Check the official course page',
+					duration: (qualification?.duration_years ?? programme?.duration_years) ? `${qualification?.duration_years ?? programme?.duration_years} year(s)` : 'Not recorded',
+					tuition: 'Check official fee schedule',
+					url: qualification?.saqa_url ?? qualification?.source_url ?? programme?.source_url,
+				});
+				status.textContent = result.reason;
+				if (result.added) compareButton.textContent = 'Added ✓';
+			});
+			actions.append(compareButton);
+			if (qualification?.saqa_url || qualification?.source_url || programme?.source_url) {
 				const sourceLink = document.createElement('a');
-				sourceLink.href = programme.source_url;
+				sourceLink.href = qualification?.saqa_url ?? qualification?.source_url ?? programme.source_url;
 				sourceLink.target = '_blank';
 				sourceLink.rel = 'noreferrer';
-				sourceLink.textContent = 'Open official institution source ↗';
+				sourceLink.textContent = 'Open official qualification source ↗';
 				actions.append(sourceLink);
 			}
 			const removeButton = document.createElement('button');
 			removeButton.className = 'button button-outline';
 			removeButton.type = 'button';
 			removeButton.textContent = 'Remove';
-			removeButton.addEventListener('click', () => removeProgramme(item.programme_id));
+			removeButton.addEventListener('click', () => removeProgramme(item));
 			actions.append(removeButton);
 			card.append(heading, details, actions);
 			courseList.append(card);
 		}
 	};
 
-	const removeProgramme = async (programmeId) => {
+	const removeProgramme = async (item) => {
 		try {
 			const user = await getEduGrindGuest();
-			const { error } = await supabase
+			let query = supabase
 				.from('student_shortlists')
 				.delete()
-				.eq('user_id', user.id)
-				.eq('programme_id', programmeId);
+				.eq('user_id', user.id);
+			query = item.qualification_id
+				? query.eq('qualification_id', item.qualification_id)
+				: query.eq('programme_id', item.programme_id);
+			const { error } = await query;
 			if (error) throw error;
 			status.textContent = 'Removed from your shortlist.';
 			await loadShortlist();
@@ -246,34 +354,57 @@ const programmes = programmeResult.data ?? [];
 		event.preventDefault();
 		if (!courseForm.reportValidity()) return;
 		const formData = new FormData(courseForm);
-		const title = String(formData.get('title')).trim();
+		const qualificationId = String(formData.get('qualification')).trim();
+		const qualification = catalogue.qualifications.find((entry) => entry.id === qualificationId);
 		const institutionName = String(formData.get('institution')).trim();
 		const institution = catalogue.institutions.find((entry) => entry.name === institutionName);
-		const programme = institution
-			? catalogue.programmes.find((entry) =>
-				entry.institution_id === institution.id
-				&& entry.name.toLocaleLowerCase() === title.toLocaleLowerCase())
-			: null;
-		if (!institution || !programme) {
-			status.textContent = 'Choose a programme and institution from the Supabase catalogue.';
+		if (!qualification || !institution) {
+			status.textContent = 'Select a qualification and an institution that offers it.';
 			return;
 		}
-		try {
-			const user = await getEduGrindGuest();
-			const notes = [String(formData.get('requirements') || '').trim(), String(formData.get('sourceUrl') || '').trim()].filter(Boolean).join('\n');
-			const { error } = await supabase
-				.from('student_shortlists')
-				.upsert(
-					{ user_id: user.id, programme_id: programme.id, notes },
-					{ onConflict: 'user_id,programme_id', ignoreDuplicates: false },
-				);
-			if (error) throw error;
-			courseForm.reset();
-			status.textContent = 'Your shortlist is saved automatically. No account required.';
-			await loadShortlist();
-		} catch (error) {
-			status.textContent = error instanceof Error ? error.message : 'Could not save the programme.';
+		const requirements = String(formData.get('requirements') || '').trim();
+		const sourceUrl = String(formData.get('sourceUrl') || '').trim();
+		const duration = String(formData.get('duration') || '').trim();
+		const tuition = String(formData.get('tuition') || '').trim();
+		const minAps = String(formData.get('minAps') || '').trim();
+		const comparison = saveCourseForComparison({
+			id: `course-${qualification.id}-${institution.id}`,
+			kind: 'course',
+			title: qualification.name,
+			institution: institutionName,
+			province: institution?.province || 'Not recorded',
+			aps: qualification.minimum_aps == null ? 'Not recorded in qualification register' : String(qualification.minimum_aps),
+			subjects: requirements || 'Check the official course page',
+			duration: duration || (qualification.duration_years ? `${qualification.duration_years} year(s)` : 'Not recorded'),
+			tuition: tuition ? `R ${tuition} annual (entered by you)` : 'Check official fee schedule',
+			url: sourceUrl || qualification.source_url || qualification.saqa_url,
+		});
+
+		if (supabase) {
+			try {
+				const user = await getEduGrindGuest();
+				const notes = [
+					requirements,
+					sourceUrl,
+					tuition ? `Tuition: R ${tuition}` : '',
+					`Institution: ${institutionName}`,
+				].filter(Boolean).join('\n');
+				const { error } = await supabase
+					.from('student_shortlists')
+					.upsert(
+						{ user_id: user.id, qualification_id: qualification.id, programme_id: null, notes },
+						{ onConflict: 'user_id,qualification_id', ignoreDuplicates: false },
+					);
+				if (error) throw error;
+				await loadShortlist();
+			} catch (error) {
+				status.textContent = `${comparison.reason} The Supabase shortlist could not be updated: ${error instanceof Error ? error.message : 'Unknown error'}`;
+				return;
+			}
 		}
+		courseForm.reset();
+		qualificationSelect.dispatchEvent(new Event('change'));
+		status.textContent = comparison.reason;
 	});
 
 	search.addEventListener('input', renderCourses);
