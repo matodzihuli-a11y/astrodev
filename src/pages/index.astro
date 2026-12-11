@@ -1,0 +1,152 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../layouts/Layout.astro';
+import { supabase } from '../lib/supabase';
+import heroImage from '../assets/pexels-yankrukov-8199762.webp';
+
+const featuredResult = supabase
+	? await supabase
+		.from('institutions')
+		.select('id,name,province,website,abbreviation')
+		.eq('institution_type', 'university')
+		.eq('status', 'active')
+		.in('name', [
+			'University of Cape Town',
+			'University of the Witwatersrand',
+			'University of Pretoria',
+			'Stellenbosch University',
+			'University of Johannesburg',
+			'University of KwaZulu-Natal',
+		])
+		.order('name')
+	: { data: [] };
+const featuredUniversities = featuredResult.data ?? [];
+---
+
+<Layout title="EduGrind" description="Discover South African study options, calculate a verified Wits APS, and plan your next education steps.">
+	<section class="hero page-width" aria-labelledby="hero-title">
+		<div class="hero-copy">
+			<p class="eyebrow"><span class="eyebrow-dot"></span> Your South African study guide</p>
+			<h1 id="hero-title">Discover what you can study. <span>Plan where to go next.</span></h1>
+			<p class="hero-description">
+				Explore study pathways, compare your options, and use free tools to make your next step clearer.
+			</p>
+			<div class="hero-actions">
+				<a class="button button-primary" href="/aps-calculator/">
+					Try the APS calculator
+					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"></path></svg>
+				</a>
+				<a class="text-link" href="/courses/">Find courses <span aria-hidden="true">→</span></a>
+			</div>
+			<div class="hero-note">
+				<span class="note-mark" aria-hidden="true">✦</span>
+				<p>Free to use. No account needed. Your results stay on your device.</p>
+			</div>
+		</div>
+
+		<div class="hero-art">
+			<div class="art-label"><span></span> Your next chapter</div>
+			<Image
+				class="campus-illustration"
+				src={heroImage}
+				alt="Students studying together in a library"
+				width={1120}
+				format="webp"
+			/>
+			<div class="art-caption">
+				<span class="caption-icon" aria-hidden="true">✦</span>
+				<div><strong>Find your fit</strong><span>One step at a time</span></div>
+			</div>
+		</div>
+	</section>
+
+	<section class="tool-shortcuts page-width" aria-labelledby="tools-title">
+		<div class="section-heading">
+			<div>
+				<p class="section-kicker">Start with a tool</p>
+				<h2 id="tools-title">Make a plan that fits you</h2>
+				<p class="section-description">Practical, private tools for your next study decision.</p>
+			</div>
+		</div>
+		<div class="tool-launch-grid">
+			<a class="tool-launch-card" href="/aps-calculator/">
+				<span class="tool-icon">01</span>
+				<span><strong>Calculate your APS</strong><small>Choose Wits, UCT, UJ, UP, Stellenbosch, NMU or Generic.</small></span>
+				<span class="card-arrow" aria-hidden="true">↗</span>
+			</a>
+			<a class="tool-launch-card" href="/courses/">
+				<span class="tool-icon tool-icon-gold">02</span>
+				<span><strong>Find and compare courses</strong><small>Build a private shortlist using official course information.</small></span>
+				<span class="card-arrow" aria-hidden="true">↗</span>
+			</a>
+			<a class="tool-launch-card" href="/study-costs/">
+				<span class="tool-icon tool-icon-blue">03</span>
+				<span><strong>Estimate study costs</strong><small>Adjust your own budget assumptions.</small></span>
+				<span class="card-arrow" aria-hidden="true">↗</span>
+			</a>
+			<a class="tool-launch-card" href="/careers/">
+				<span class="tool-icon tool-icon-rose">04</span>
+				<span><strong>Explore career paths</strong><small>Turn your interests into research starting points.</small></span>
+				<span class="card-arrow" aria-hidden="true">↗</span>
+			</a>
+		</div>
+	</section>
+
+	<section class="discovery-section" id="universities" aria-labelledby="universities-title">
+		<div class="page-width">
+			<div class="section-heading">
+				<div>
+					<p class="section-kicker">Explore institutions</p>
+					<h2 id="universities-title">A few places to begin</h2>
+					<p class="section-description">Browse public universities and follow through to official information.</p>
+				</div>
+				<a class="text-link section-link" href="/universities/">View the directory <span aria-hidden="true">→</span></a>
+			</div>
+			<div class="university-grid featured-universities">
+				{featuredUniversities.map((university) => (
+					<article class="university-card">
+						<div class="card-topline">
+							<span class="card-monogram">{university.name.split(' ').map((word: string) => word[0]).slice(0, 2).join('')}</span>
+							<span class="card-region">{university.province}</span>
+						</div>
+						<h3>{university.name}{university.abbreviation && ` (${university.abbreviation})`}</h3>
+						<p class="card-location">Public university · South Africa</p>
+						<div class="card-bottom">
+							<a href={university.website} target="_blank" rel="noreferrer">Official website</a>
+							<span class="card-arrow" aria-hidden="true">↗</span>
+						</div>
+					</article>
+				))}
+			</div>
+			<p class="source-note">
+				Institution names and official links are sourced from the <a href="https://www.dhet.gov.za/SitePages/Universities.aspx" target="_blank" rel="noreferrer">Department of Higher Education and Training</a> and institution websites. Verify current programmes and admission rules with each institution.
+			</p>
+		</div>
+	</section>
+
+	<section class="pathways-section page-width" aria-labelledby="pathways-title">
+		<div class="section-heading">
+			<div>
+				<p class="section-kicker">Explore more pathways</p>
+				<h2 id="pathways-title">Your next step can take many forms</h2>
+				<p class="section-description">Explore funding, colleges, and application planning alongside university options.</p>
+			</div>
+		</div>
+		<div class="pathway-grid">
+			<a class="pathway-card" href="/tvet-colleges/"><span>TVET</span><strong>Explore TVET colleges</strong><small>Directory data is being verified against official sources.</small></a>
+			<a class="pathway-card" href="/bursaries/"><span>R</span><strong>Find funding</strong><small>See official funding links and verified dates.</small></a>
+			<a class="pathway-card" href="/application-dates/"><span>01</span><strong>Plan application dates</strong><small>Only confirmed deadlines are shown as dates.</small></a>
+			<a class="pathway-card" href="/compare/"><span>↔</span><strong>Compare your shortlist</strong><small>Keep up to three options on this device.</small></a>
+		</div>
+	</section>
+
+	<section class="closing-section page-width" aria-labelledby="closing-title">
+		<div class="closing-mark" aria-hidden="true">SP.</div>
+		<div>
+			<p class="section-kicker">Find your path. Plan your future.</p>
+			<h2 id="closing-title">Good decisions start with reliable information.</h2>
+			<p>Use our tools to plan, then confirm requirements directly with the official institution.</p>
+		</div>
+		<a class="button button-light" href="/resources/">Read the guides <span aria-hidden="true">→</span></a>
+	</section>
+</Layout>

@@ -1,0 +1,106 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Compare Study Options" description="Compare up to three saved institutions or courses using your own local shortlist.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Study planning · Shortlist</p>
+			<h1>Compare your options</h1>
+			<p class="section-description">Compare up to three courses or institutions you have saved. Missing official details stay marked as unavailable; they are never estimated here.</p>
+		</header>
+		<div class="notice notice-info">
+			<strong>Private by design.</strong>
+			<span>Your comparison is stored in this browser only. Remove entries or clear the list whenever you like.</span>
+		</div>
+		<div class="compare-toolbar">
+			<p class="form-status" id="compare-status" role="status" aria-live="polite"></p>
+			<button class="button button-outline" id="clear-comparison" type="button">Clear comparison</button>
+		</div>
+		<div class="compare-grid" id="compare-grid"></div>
+		<p class="empty-state" id="compare-empty" hidden>No options saved yet. Add an institution from the <a href="/universities/">university directory</a> or a course from <a href="/courses/">your course shortlist</a>.</p>
+		<p class="source-note">Comparison is a planning aid, not an admission recommendation. Confirm APS methods, subject rules, costs, and deadlines from official sources.</p>
+	</section>
+</Layout>
+
+<script>
+	const KEY = 'edugrind-compare';
+	const grid = document.querySelector('#compare-grid');
+	const empty = document.querySelector('#compare-empty');
+	const status = document.querySelector('#compare-status');
+
+	const getItems = () => {
+		const raw = localStorage.getItem(KEY);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) throw new Error('Saved comparison must be a list.');
+		return parsed.slice(0, 3);
+	};
+
+	const render = () => {
+		const items = getItems();
+		grid.replaceChildren();
+		empty.hidden = items.length > 0;
+		for (const item of items) {
+			const card = document.createElement('article');
+			card.className = 'compare-card';
+			const type = document.createElement('span');
+			type.className = 'status-badge';
+			type.textContent = item.kind === 'course' ? 'Course' : 'Institution';
+			const title = document.createElement('h2');
+			title.textContent = item.title || 'Saved option';
+			const provider = document.createElement('p');
+			provider.className = 'muted-copy';
+			provider.textContent = item.institution || item.title || '';
+			const details = document.createElement('dl');
+			details.className = 'course-details';
+			for (const [label, value] of [
+				['Province', item.province],
+				['Minimum APS', item.aps],
+				['Subject requirements', item.subjects],
+				['Duration', item.duration],
+				['Tuition / cost', item.tuition],
+			]) {
+				const row = document.createElement('div');
+				const term = document.createElement('dt');
+				term.textContent = label;
+				const definition = document.createElement('dd');
+				definition.textContent = value || 'Not recorded';
+				row.append(term, definition);
+				details.append(row);
+			}
+			const actions = document.createElement('div');
+			actions.className = 'card-actions';
+			if (item.url) {
+				const sourceLink = document.createElement('a');
+				sourceLink.href = item.url;
+				sourceLink.target = '_blank';
+				sourceLink.rel = 'noreferrer';
+				sourceLink.textContent = 'Open saved source ↗';
+				actions.append(sourceLink);
+			}
+			const remove = document.createElement('button');
+			remove.className = 'button button-outline';
+			remove.type = 'button';
+			remove.textContent = 'Remove';
+			remove.addEventListener('click', () => {
+				saveItems(getItems().filter((saved) => saved.id !== item.id));
+				status.textContent = 'Option removed.';
+				render();
+			});
+			actions.append(remove);
+			card.append(type, title, provider, details, actions);
+			grid.append(card);
+		}
+	}
+
+	const saveItems = (items) => localStorage.setItem(KEY, JSON.stringify(items));
+
+	document.querySelector('#clear-comparison').addEventListener('click', () => {
+		saveItems([]);
+		status.textContent = 'Comparison cleared.';
+		render();
+	});
+
+	render();
+</script>

@@ -1,0 +1,81 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const collegeResult = supabase
+	? await supabase
+		.from('institutions')
+		.select('id,name,province,website,source_url,abbreviation')
+		.eq('institution_type', 'tvet_college')
+		.eq('status', 'active')
+		.order('name')
+	: { data: [], error: new Error('Supabase is not configured') };
+const colleges = collegeResult.data ?? [];
+const error = collegeResult.error;
+
+const provinces = [...new Set(colleges.map((college) => college.province).filter(Boolean))].sort();
+---
+
+<Layout title="Public TVET Colleges" description="Find official South African public TVET college information and learn how to verify programmes.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Institution directory · Vocational education</p>
+			<h1>Explore TVET colleges</h1>
+			<p class="section-description">Technical and Vocational Education and Training offers practical study routes across many fields. This directory is being built from current official college records.</p>
+		</header>
+
+		<div class="tvet-feature-card">
+			<div class="tvet-feature-mark" aria-hidden="true">TVET</div>
+			<div>
+				<p class="section-kicker">Verified catalogue in progress</p>
+				<h2>We are checking college names, campus details, and programme links.</h2>
+				<p>We have not published an incomplete or unverified list as an official directory. For current public-college information, start with the Department of Higher Education and Training.</p>
+				<a class="button button-primary" href="https://www.dhet.gov.za/SitePages/TVETColleges.aspx" target="_blank" rel="noreferrer">Visit the DHET TVET page ↗</a>
+			</div>
+		</div>
+
+		<div class="tool-grid">
+			<article class="tool-card">
+				<p class="section-kicker">Before you apply</p>
+				<h2>Check the programme, not just the college</h2>
+				<p>Confirm that the campus offers the exact qualification, its entry requirements, accreditation, application window, and any funding details on the official college page.</p>
+			</article>
+			<article class="tool-card">
+				<p class="section-kicker">Other ways to plan</p>
+				<h2>Keep working on your next step</h2>
+				<p>Use the private <a href="/study-costs/">study cost planner</a>, build a <a href="/courses/">course shortlist</a>, or explore the <a href="/careers/">career guide</a> while the directory is verified.</p>
+			</article>
+		</div>
+			{error && <p class="notice notice-warning">Supabase data could not be loaded. Please try again later.</p>}
+			<div class="directory-controls">
+				<label class="form-field"><span>Province</span><select id="tvet-province-filter"><option value="">All provinces</option>{provinces.map((province) => <option value={province}>{province}</option>)}</select></label>
+				<p class="form-status" id="tvet-count">{colleges.length} public TVET colleges listed</p>
+			</div>
+			<div class="university-grid directory-grid">
+				{colleges.map((college) => (
+					<article class="university-card directory-card" data-tvet-card data-province={college.province}>
+						<div class="card-topline"><span class="card-monogram">{college.name.split(' ').map((word) => word[0]).slice(0, 2).join('')}</span><span class="card-region">{college.province}</span></div>
+						<h2>{college.name}{college.abbreviation && ` (${college.abbreviation})`}</h2>
+						<p class="card-location">Public TVET college · South Africa</p>
+						<div class="card-bottom"><a href={college.website || college.source_url} target="_blank" rel="noreferrer">Official or DHET source ↗</a></div>
+					</article>
+				))}
+			</div>
+			<p class="source-note">College records are loaded from Supabase. Confirm campus, programme, accreditation, application, and fee details on official sources.</p>
+	</section>
+</Layout>
+
+<script>
+	const provinceFilter = document.querySelector('#tvet-province-filter');
+	const cards = Array.from(document.querySelectorAll('[data-tvet-card]'));
+	const count = document.querySelector('#tvet-count');
+	provinceFilter.addEventListener('change', () => {
+		let visible = 0;
+		for (const card of cards) {
+			const matches = !provinceFilter.value || card.dataset.province === provinceFilter.value;
+			card.hidden = !matches;
+			if (matches) visible += 1;
+		}
+		count.textContent = `${visible} public TVET colleges found`;
+	});
+</script>

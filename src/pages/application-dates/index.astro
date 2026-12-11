@@ -1,0 +1,48 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const applicationResult = supabase
+	? await supabase
+		.from('application_dates')
+		.select('name,academic_year,opens,closes,status,source_url,last_verified')
+		.eq('is_active', true)
+		.order('closes', { ascending: false })
+	: { data: [], error: new Error('Supabase is not configured') };
+const applicationDates = applicationResult.data ?? [];
+const error = applicationResult.error;
+---
+
+<Layout title="Application Dates" description="See verified study application dates and official links for South African institutions.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Applications · Calendar</p>
+			<h1>Plan your application dates</h1>
+			<p class="section-description">Deadlines are shown as confirmed only when they have been checked on an official source. Always verify dates for your exact institution and qualification.</p>
+		</header>
+
+		{applicationDates.map((application) => (
+		<div class="calendar-highlight">
+			<div class="calendar-date"><span>2026</span><strong>31</strong><span>OCT</span></div>
+			<div>
+				<span class="status-badge status-closed">{application.status === 'open' ? 'Open' : application.status === 'closed' ? 'Closed at last verification' : 'Status unknown'}</span>
+				<h2>{application.name}{application.academic_year ? ` for the ${application.academic_year} academic year` : ''}</h2>
+				<p>{application.opens && application.closes ? `Listed application window: ${application.opens} to ${application.closes}.` : 'No confirmed application window is listed.'}</p>
+				{application.source_url && <a class="text-link" href={application.source_url} target="_blank" rel="noreferrer">Confirm directly with the official source ↗</a>}
+			</div>
+		</div>
+		))}
+
+		<section class="tool-card">
+			<p class="section-kicker">University and TVET deadlines</p>
+			<h2>No current dates are confirmed in this directory</h2>
+			<p class="muted-copy">Application dates can differ by institution, campus, qualification, and applicant type. We will not fill a calendar with estimated dates. Use the official directories to open each institution's current application information.</p>
+			<div class="button-row">
+				<a class="button button-outline" href="/universities/">Browse universities</a>
+				<a class="button button-outline" href="/tvet-colleges/">TVET college information</a>
+			</div>
+		</section>
+
+		{error && <p class="notice notice-warning">Application-date data could not be loaded from Supabase.</p>}
+	</section>
+</Layout>

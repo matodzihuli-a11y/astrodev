@@ -1,0 +1,64 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const fundingResult = supabase
+	? await supabase
+		.from('funding_opportunities')
+		.select('*')
+		.eq('is_active', true)
+		.order('application_closes', { ascending: false })
+	: { data: [], error: new Error('Supabase is not configured') };
+const fundingOpportunities = fundingResult.data ?? [];
+const error = fundingResult.error;
+---
+
+<Layout title="Bursaries and Funding" description="Browse verified official study-funding sources and confirm eligibility and dates with the provider.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Funding · Verified links</p>
+			<h1>Find study funding</h1>
+			<p class="section-description">Search official funding sources and check every eligibility rule and closing date with the provider before applying.</p>
+		</header>
+		<div class="notice notice-warning">
+			<strong>Dates change every application cycle.</strong>
+			<span>Only one official opportunity is currently verified in this MVP. We do not infer funding coverage or eligibility where the provider has not confirmed it.</span>
+		</div>
+		{error && <p class="notice notice-warning">Funding data could not be loaded from Supabase. Please try again later.</p>}
+		<label class="form-field funding-search"><span>Search funding opportunities</span><input id="funding-search" type="search" placeholder="Search by name or provider" /></label>
+		<div class="funding-grid" id="funding-grid">
+			{fundingOpportunities.map((opportunity) => (
+				<article class="funding-card" data-funding-card data-search={`${opportunity.name} ${opportunity.provider}`.toLocaleLowerCase()}>
+					<div class="card-topline"><span class="card-monogram">R</span><span class={`status-badge ${opportunity.status === 'open' ? 'status-verified' : 'status-closed'}`}>{opportunity.status === 'open' ? 'Open' : opportunity.status === 'closed' ? 'Closed at last verification' : 'Status unknown'}</span></div>
+					<p class="section-kicker">{opportunity.provider}</p>
+					<h2>{opportunity.name}</h2>
+					<dl class="funding-details">
+						<div><dt>Application window</dt><dd>{opportunity.application_opens && opportunity.application_closes ? <><time datetime={opportunity.application_opens}>{opportunity.application_opens}</time> – <time datetime={opportunity.application_closes}>{opportunity.application_closes}</time></> : 'Not currently listed'}</dd></div>
+						<div><dt>Study routes</dt><dd>{opportunity.qualification_levels ?? 'Confirm with provider'}</dd></div>
+						<div><dt>Last verified</dt><dd><time datetime={opportunity.last_verified}>{opportunity.last_verified ?? 'Unknown'}</time></dd></div>
+					</dl>
+					<a class="button button-primary" href={opportunity.source_url} target="_blank" rel="noreferrer">Check official information ↗</a>
+					{opportunity.application_url && <a class="text-link inline-link" href={opportunity.application_url} target="_blank" rel="noreferrer">Official application portal ↗</a>}
+				</article>
+			))}
+		</div>
+		<p class="empty-state" id="funding-empty" hidden>No listed opportunity matches that search. Check the official funding provider's site for current listings.</p>
+		<p class="source-note">Funding dates are copied from the <a href="https://www.nsfas.org.za/content/how-to-apply.html" target="_blank" rel="noreferrer">official NSFAS application page</a>. Historical dates are not shown as open applications.</p>
+	</section>
+</Layout>
+
+<script>
+	const search = document.querySelector('#funding-search');
+	const cards = Array.from(document.querySelectorAll('[data-funding-card]'));
+	const empty = document.querySelector('#funding-empty');
+	search.addEventListener('input', () => {
+		const query = search.value.trim().toLocaleLowerCase();
+		let visible = 0;
+		for (const card of cards) {
+			const matches = card.dataset.search.includes(query);
+			card.hidden = !matches;
+			if (matches) visible += 1;
+		}
+		empty.hidden = visible > 0;
+	});
+</script>

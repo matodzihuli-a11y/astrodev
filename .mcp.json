@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"my-mcp-server-213c45b0": {
+			"url": "https://mcp.supabase.com/mcp",
+			"type": "http"
+		}
+	}
+}

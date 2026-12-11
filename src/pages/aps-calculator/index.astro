@@ -1,0 +1,717 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const subjects = [
+	{ name: 'English', type: 'english' },
+	{ name: 'Mathematics', type: 'mathematics' },
+	{ name: 'Life Orientation', type: 'life-orientation' },
+	{ name: 'Subject 4', type: 'other' },
+	{ name: 'Subject 5', type: 'other' },
+	{ name: 'Subject 6', type: 'other' },
+	{ name: 'Subject 7', type: 'other' },
+];
+
+const subjectTypes = [
+	{ value: 'english', label: 'English (HL or FAL)' },
+	{ value: 'mathematics', label: 'Mathematics' },
+	{ value: 'life-orientation', label: 'Life Orientation' },
+	{ value: 'other', label: 'Other subject' },
+];
+
+const institutionResult = supabase
+	? await supabase.from('institutions').select('id,name,website,source_url,institution_type,abbreviation').in('institution_type', ['university', 'tvet_college']).eq('status', 'active')
+	: { data: [] };
+const institutions = institutionResult.data ?? [];
+const institutionMap = new Map(institutions.map((institution) => [institution.id, institution]));
+const methodologyResult = supabase
+	? await supabase.from('scoring_methodologies').select('id,institution_id,name,selection_method,subjects_to_count,configuration,status').in('status', ['published', 'verified'])
+	: { data: [] };
+const methodologies = methodologyResult.data ?? [];
+const sourceResult = supabase
+	? await supabase.from('methodology_sources').select('methodology_id,source_url')
+	: { data: [] };
+const sources = sourceResult.data ?? [];
+const bandResult = supabase
+	? await supabase.from('aps_score_bands').select('methodology_id,subject_id,minimum_percentage,maximum_percentage,points')
+	: { data: [] };
+const bands = bandResult.data ?? [];
+const subjectResult = supabase
+	? await supabase.from('subjects').select('id,name')
+	: { data: [] };
+const subjectRows = subjectResult.data ?? [];
+const subjectMap = new Map(subjectRows.map((subject) => [subject.id, subject.name]));
+const sourceMap = new Map(sources.map((source) => [source.methodology_id, source.source_url]));
+const databaseMethods = methodologies.map((methodology) => {
+	const institution = institutionMap.get(methodology.institution_id);
+	const institutionName = institution?.name ?? methodology.name;
+	const shortName = institutionName.replace('University of ', '').replace(' the ', ' ');
+	const displayedName = institution?.abbreviation
+		? `${institutionName} (${institution.abbreviation})`
+		: institutionName;
+	return {
+		id: methodology.id,
+		name: institutionName,
+		displayedName,
+		shortName,
+		category: institution?.institution_type ?? 'university',
+		countedSubjects: methodology.subjects_to_count ?? 6,
+		includeLifeOrientation: methodology.configuration?.life_orientation_included === true,
+		description: methodology.name,
+		sourceUrl: sourceMap.get(methodology.id) ?? institution?.source_url ?? 'https://www.dhet.gov.za/',
+		bands: bands.filter((band) => band.methodology_id === methodology.id).map((band) => ({
+			...band,
+			subjectName: band.subject_id ? subjectMap.get(band.subject_id) : null,
+		})),
+	};
+});
+
+const priorityInstitutions = [
+	'University of Cape Town',
+	'University of Johannesburg',
+	'University of the Witwatersrand',
+	'University of Pretoria',
+	'Nelson Mandela University',
+];
+
+databaseMethods.sort((a, b) => {
+	const aPriority = priorityInstitutions.indexOf(a.name);
+	const bPriority = priorityInstitutions.indexOf(b.name);
+	if (aPriority !== -1 || bPriority !== -1) {
+		if (aPriority === -1) return 1;
+		if (bPriority === -1) return -1;
+		return aPriority - bPriority;
+	}
+	return a.name.localeCompare(b.name);
+});
+---
+
+<Layout title="APS Calculator" description="Calculate an indicative APS using published university and standard NSC scoring methods.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Study planning · Calculator</p>
+			<h1>Calculate your APS</h1>
+			<p class="section-description">Choose an institution to apply its published scoring summary before adding marks.</p>
+		</header>
+
+		<div class="notice notice-info">
+			<strong>APS is institution-specific.</strong>
+			<span>Course rules, designated subjects, mandatory subjects, and minimum APS values can differ. Meeting a minimum never guarantees admission.</span>
+		</div>
+
+		<div class="notice notice-warning">
+			<strong>Past-publication disclaimer</strong>
+			<span>APS scores and methods can change. This calculator uses methods and published information available in previously published pages and past admissions data; it does not claim to provide current 2027 or later rules. Always verify the latest prospectus and course entry requirements with the institution.</span>
+		</div>
+
+		<div class="tool-card">
+			<div class="tool-card-heading">
+				<div><p class="section-kicker">Method selected</p><h2>University of the Witwatersrand (Wits)</h2></div>
+				<span class="status-badge status-verified">Source verified</span>
+			</div>
+			<div class="form-grid">
+				<label>
+					<span>Institution category</span>
+					<select id="institution-category">
+						<option value="university">University</option>
+						<option value="tvet_college">TVET College</option>
+					</select>
+				</label>
+				<label>
+					<span>Filter institutions</span>
+					<input id="institution-filter" type="search" placeholder="Search by institution name" />
+				</label>
+				<label>
+					<span>Institution or method</span>
+					<select id="institution-method"></select>
+				</label>
+			</div>
+			<p class="muted-copy" id="method-description">Wits assigns points by band, gives English and Mathematics an additional two points, scores Life Orientation on its separate scale, and uses the best seven subjects including Life Orientation.</p>
+			<p class="source-note">Official source: <a id="method-source" href="https://www.wits.ac.za/undergraduate/entry-requirements/" target="_blank" rel="noreferrer">Institution official admission information ↗</a></p>
+
+			<form id="aps-form">
+				<div class="subject-list" data-subject-list="original">
+					{subjects.map((subject, index) => (
+						<div class="subject-row" data-subject-row>
+							<label><span>Subject</span><input type="text" data-subject-name value={subject.name} required /></label>
+							<label>
+								<span>Subject type</span>
+								<select data-subject-type data-current-type={subject.type}>
+									{subjectTypes.map((type) => <option value={type.value} selected={type.value === subject.type}>{type.label}</option>)}
+								</select>
+							</label>
+							<label><span>Mark (%)</span><input type="number" data-subject-mark min="0" max="100" step="1" value="0" required /></label>
+							<button class="remove-subject" type="button" data-remove-subject aria-label={`Remove subject ${index + 1}`} hidden>×</button>
+						</div>
+					))}
+				</div>
+				<div class="form-actions">
+					<button class="button button-outline" id="add-subject" type="button">+ Add a subject</button>
+					<button class="button button-primary" id="calculate-button" type="submit">Calculate Wits APS</button>
+					<button class="button button-quiet" id="reset-aps" type="reset">Reset</button>
+				</div>
+				<p class="form-status" id="aps-form-status" role="status" aria-live="polite"></p>
+			</form>
+
+			<section class="result-panel" id="aps-result" aria-live="polite" hidden>
+				<div class="result-total"><span id="result-label">Your Wits APS</span><strong id="aps-total">0</strong><small id="result-count">Best seven subjects</small></div>
+				<div class="result-table-wrap">
+					<table class="data-table">
+						<thead><tr><th>Subject</th><th>Mark</th><th id="points-heading">Wits points</th><th>Counted?</th></tr></thead>
+						<tbody id="aps-result-rows"></tbody>
+					</table>
+				</div>
+				<div class="result-actions">
+					<button class="button button-outline" id="print-aps" type="button">Print result</button>
+					<button class="button button-outline" id="share-aps" type="button">Share result</button>
+					<button class="button button-primary" id="start-simulation" type="button">Try a What If?</button>
+				</div>
+				<p class="fine-print" id="result-disclaimer">Indicative calculation only. Check the current course-specific requirements with Wits.</p>
+			</section>
+		</div>
+
+		<section class="tool-card simulation-card" id="simulation-card" hidden>
+			<div class="tool-card-heading">
+				<div><p class="section-kicker">What If? simulator</p><h2 id="simulation-heading">See how changed marks affect this Wits score</h2></div>
+				<span class="status-badge">Stays in this browser</span>
+			</div>
+			<p class="muted-copy">Edit the marks below to compare against your original result. This estimates APS points only; it does not predict admission.</p>
+			<div class="result-comparison">
+				<div><span id="original-label">Original Wits APS</span><strong id="original-total">0</strong></div>
+				<div><span id="simulated-label">Simulated Wits APS</span><strong id="simulated-total">0</strong></div>
+				<div><span>Difference</span><strong id="aps-difference">0</strong></div>
+			</div>
+			<div class="subject-list" data-subject-list="simulated"></div>
+			<h3>Subject point changes</h3>
+			<ul class="improvement-list" id="improvement-list"></ul>
+		</section>
+
+		<section class="tool-card methodology-card">
+			<p class="section-kicker" id="methodology-kicker">Published Wits bands</p>
+			<h2>How this calculation works</h2>
+			<div class="data-table-wrap">
+				<table class="data-table">
+					<thead><tr><th>Percentage</th><th>Other subjects</th><th>English / Mathematics</th><th>Life Orientation</th></tr></thead>
+					<tbody id="methodology-rows">
+						<tr><td>90–100%</td><td>8</td><td>10</td><td>4</td></tr>
+						<tr><td>80–89%</td><td>7</td><td>9</td><td>3</td></tr>
+						<tr><td>70–79%</td><td>6</td><td>8</td><td>2</td></tr>
+						<tr><td>60–69%</td><td>5</td><td>7</td><td>1</td></tr>
+						<tr><td>50–59%</td><td>4</td><td>4</td><td>0</td></tr>
+						<tr><td>40–49%</td><td>3</td><td>3</td><td>0</td></tr>
+						<tr><td>0–39%</td><td>0</td><td>0</td><td>0</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p class="source-note">Source: <a id="methodology-source" href="https://www.wits.ac.za/undergraduate/entry-requirements/" target="_blank" rel="noreferrer">Institution official admission information</a>. Faculty-specific subjects and course rules still apply.</p>
+		</section>
+	</section>
+</Layout>
+
+<script define:vars={{ databaseMethods }}>
+	window.databaseMethods = databaseMethods;
+</script>
+
+<script>
+	/**
+	 * @template {HTMLElement} T
+	 * @param {string} selector
+	 * @returns {T}
+	 */
+	const getElement = (selector) => {
+		const element = document.querySelector(selector);
+		if (!element) throw new Error(`Required element not found: ${selector}`);
+		return /** @type {T} */ (element);
+	};
+
+	/** @type {Array<{
+	 * id: string,
+	 * name: string,
+	 * displayedName: string,
+	 * shortName: string,
+	 * category: string,
+	 * countedSubjects: number,
+	 * includeLifeOrientation: boolean,
+	 * description: string,
+	 * sourceUrl: string,
+	 * bands: Array<{ subjectName: string|null, minimum_percentage: number|string, maximum_percentage: number|string, points: number|string }>
+	 * }>} */
+	const apsMethods = window.databaseMethods ?? [];
+
+	/** @typedef {{ name: string, type: string, mark: number, points: number, included: boolean }} ApsSubject */
+	/** @typedef {{ total: number, subjects: ApsSubject[] }} ApsScore */
+
+	const apsForm = getElement<HTMLFormElement>('#aps-form');
+	const originalList = getElement<HTMLDivElement>('[data-subject-list="original"]');
+	const simulationList = getElement<HTMLDivElement>('[data-subject-list="simulated"]');
+	const resultSection = getElement<HTMLElement>('#aps-result');
+	const simulationSection = getElement<HTMLElement>('#simulation-card');
+	const addSubjectButton = getElement<HTMLButtonElement>('#add-subject');
+	const formStatus = getElement<HTMLElement>('#aps-form-status');
+	const categorySelect = getElement<HTMLSelectElement>('#institution-category');
+	const institutionFilter = getElement<HTMLInputElement>('#institution-filter');
+	const institutionSelect = getElement<HTMLSelectElement>('#institution-method');
+	/** @type {typeof apsMethods[number]|null} */
+	let selectedMethod = apsMethods[0] ?? null;
+	/** @type {{ total: number, subjects: Array<{ name: string, type: string, mark: number, points: number, included: boolean }> }|null} */
+	let originalScore = null;
+	let simulationRowsReady = false;
+
+	const subjectTypeNames = {
+		english: 'English',
+		mathematics: 'Mathematics',
+		'life-orientation': 'Life Orientation',
+		other: null,
+	};
+
+	const singleSubjectTypes = new Set(['english', 'mathematics', 'life-orientation']);
+	/** @type {Record<string, string>} */
+	const subjectTypeLabels = {
+		english: 'English (HL or FAL)',
+		mathematics: 'Mathematics',
+		'life-orientation': 'Life Orientation',
+	};
+
+	const getCategoryMethods = () => {
+		const category = categorySelect.value;
+		const query = institutionFilter.value.trim().toLocaleLowerCase();
+		return apsMethods.filter((method) =>
+			method.category === category
+			&& `${method.name} ${method.displayedName}`.toLocaleLowerCase().includes(query),
+		);
+	};
+
+	/** @param {string|null} [preferredId] */
+	const populateInstitutionMethods = (preferredId = null) => {
+		const methods = getCategoryMethods();
+		institutionSelect.replaceChildren();
+
+		if (methods.length === 0) {
+			const option = document.createElement('option');
+			option.value = '';
+			option.textContent = 'No matching institutions';
+			institutionSelect.append(option);
+			selectedMethod = null;
+			return;
+		}
+
+		for (const method of methods) {
+			const option = document.createElement('option');
+			option.value = method.id;
+			option.textContent = method.displayedName;
+			institutionSelect.append(option);
+		}
+
+		const preferred = preferredId
+			? methods.find((method) => method.id === preferredId)
+			: null;
+		institutionSelect.value = preferred?.id ?? methods[0].id;
+		selectedMethod = preferred ?? methods[0];
+		updateMethod();
+	};
+
+	const syncSubjectTypeOptions = (list) => {
+		const selects = Array.from(list.querySelectorAll('[data-subject-type]'))
+			.filter((select) => select instanceof HTMLSelectElement);
+		const usedTypes = new Set(
+			selects
+				.map((select) => select.value)
+				.filter((type) => singleSubjectTypes.has(type)),
+		);
+
+		for (const select of selects) {
+			for (const option of select.options) {
+				option.disabled = singleSubjectTypes.has(option.value)
+					&& usedTypes.has(option.value)
+					&& select.value !== option.value;
+			}
+		}
+	};
+
+	const enforceSingleSubjectType = (list, changedSelect) => {
+		const requestedType = changedSelect.value;
+
+		if (!singleSubjectTypes.has(requestedType)) {
+			changedSelect.dataset.currentType = 'other';
+			syncSubjectTypeOptions(list);
+			return true;
+		}
+
+		const duplicate = Array.from(list.querySelectorAll('[data-subject-type]'))
+			.filter((select) => select instanceof HTMLSelectElement)
+			.some((select) =>
+				select !== changedSelect
+			&& select.value === requestedType,
+			);
+
+		if (duplicate) {
+			window.alert(`You can only select one ${subjectTypeLabels[requestedType]}.`);
+			changedSelect.value = changedSelect.dataset.currentType || 'other';
+			syncSubjectTypeOptions(list);
+			return false;
+		}
+
+		changedSelect.dataset.currentType = requestedType;
+		syncSubjectTypeOptions(list);
+		return true;
+	};
+
+	/**
+	 * @param {Array<{name: string, type: string, mark: number}>} subjects
+	 * @param {typeof apsMethods[number]} method
+	 * @returns {ApsScore}
+	 */
+	const calculateDatabaseAps = (subjects, method) => {
+		const scored = subjects.map((subject) => {
+			const mark = Math.min(100, Math.max(0, Math.round(subject.mark)));
+			const subjectName = subjectTypeNames[subject.type];
+			let applicable = method.bands.filter((band) =>
+				band.subjectName === null || band.subjectName === subjectName,
+			);
+			const specific = applicable.filter((band) => band.subjectName === subjectName);
+			if (specific.length) applicable = specific;
+			const band = applicable.find((item) =>
+				mark >= Number(item.minimum_percentage) &&
+				(mark < Number(item.maximum_percentage) ||
+					(Number(item.maximum_percentage) === 100 && mark === 100)),
+			);
+			return {
+				...subject,
+				mark,
+				points: band ? Number(band.points) : 0,
+				included: false,
+			};
+		});
+		const eligible = scored.filter((subject) =>
+			method.includeLifeOrientation || subject.type !== 'life-orientation',
+		);
+		const best = [...eligible]
+			.sort((a, b) => b.points - a.points)
+			.slice(0, method.countedSubjects);
+		const included = new Set(best);
+		return {
+			total: best.reduce((sum, subject) => sum + subject.points, 0),
+			subjects: scored.map((subject) => ({ ...subject, included: included.has(subject) })),
+		};
+	};
+
+	const updateMethod = () => {
+		if (!institutionSelect.value) {
+			selectedMethod = null;
+			return;
+		}
+		selectedMethod = apsMethods.find((method) => method.id === institutionSelect.value) ?? null;
+		if (!selectedMethod) return;
+
+		getElement<HTMLElement>('.tool-card-heading h2').textContent = selectedMethod.displayedName;
+		getElement<HTMLElement>('#method-description').textContent = selectedMethod.description;
+		const sourceLink = getElement<HTMLAnchorElement>('#method-source');
+		sourceLink.href = selectedMethod.sourceUrl;
+		sourceLink.textContent = `${selectedMethod.shortName} official admission information ↗`;
+		const methodologySource = getElement<HTMLAnchorElement>('#methodology-source');
+		methodologySource.href = selectedMethod.sourceUrl;
+		methodologySource.textContent = `${selectedMethod.shortName} official admission information`;
+		getElement<HTMLElement>('#calculate-button').textContent = `Calculate ${selectedMethod.shortName} APS`;
+		getElement<HTMLElement>('#result-label').textContent = `Your ${selectedMethod.shortName} APS`;
+		getElement<HTMLElement>('#result-count').textContent = `Best ${selectedMethod.countedSubjects} subjects${selectedMethod.includeLifeOrientation ? ' including Life Orientation' : ' excluding Life Orientation'}`;
+		getElement<HTMLElement>('#points-heading').textContent = `${selectedMethod.shortName} points`;
+		getElement<HTMLElement>('#result-disclaimer').textContent = `Indicative calculation only. Check the current course-specific requirements with ${selectedMethod.shortName}.`;
+		getElement<HTMLElement>('#simulation-heading').textContent = `See how changed marks affect this ${selectedMethod.shortName} score`;
+		getElement<HTMLElement>('#original-label').textContent = `Original ${selectedMethod.shortName} APS`;
+		getElement<HTMLElement>('#simulated-label').textContent = `Simulated ${selectedMethod.shortName} APS`;
+		getElement<HTMLElement>('#methodology-kicker').textContent = `Published ${selectedMethod.shortName} bands`;
+
+		const rows = getElement<HTMLTableSectionElement>('#methodology-rows');
+		rows.replaceChildren();
+		const tableRows = [...selectedMethod.bands]
+			.filter((band) => band.subjectName === null)
+			.sort((a, b) => Number(b.minimum_percentage) - Number(a.minimum_percentage))
+			.map((band) => [
+				`${Number(band.minimum_percentage)}–${Number(band.maximum_percentage)}%`,
+				String(band.points),
+				'See institution rules',
+				selectedMethod.includeLifeOrientation ? 'May be included' : 'Excluded',
+			]);
+		for (const values of tableRows) {
+			const row = document.createElement('tr');
+			for (const value of values) {
+				const cell = document.createElement('td');
+				cell.textContent = value;
+				row.append(cell);
+			}
+			rows.append(row);
+		}
+
+		if (originalScore) {
+			originalScore = calculateDatabaseAps(readSubjects(originalList), selectedMethod);
+			renderResult(originalScore);
+			getElement<HTMLElement>('#original-total').textContent = String(originalScore.total);
+			simulationRowsReady = false;
+		}
+	};
+
+	/** @param {HTMLElement} list */
+	const readSubjects = (list) => Array.from(list.querySelectorAll('[data-subject-row]')).map((row) => {
+		const nameInput = row.querySelector('[data-subject-name]');
+		const typeSelect = row.querySelector('[data-subject-type]');
+		const markInput = row.querySelector('[data-subject-mark]');
+		if (!(nameInput instanceof HTMLInputElement) || !(typeSelect instanceof HTMLSelectElement) || !(markInput instanceof HTMLInputElement)) {
+			throw new Error('Subject row controls are missing.');
+		}
+		return {
+			name: nameInput.value.trim(),
+			type: typeSelect.value,
+			mark: Number(markInput.value),
+		};
+	});
+
+	const initialSubjects = readSubjects(originalList);
+
+	/** @param {{name: string, type: string, mark: number}} subject @param {number} index */
+	const createSubjectRow = (subject, index) => {
+		const row = document.createElement('div');
+		row.className = 'subject-row';
+		row.dataset.subjectRow = '';
+
+		const nameLabel = document.createElement('label');
+		nameLabel.innerHTML = '<span>Subject</span>';
+		const nameInput = document.createElement('input');
+		nameInput.type = 'text';
+		nameInput.value = subject.name;
+		nameInput.required = true;
+		nameInput.dataset.subjectName = '';
+		nameLabel.append(nameInput);
+
+		const typeLabel = document.createElement('label');
+		typeLabel.innerHTML = '<span>Subject type</span>';
+		const typeSelect = document.createElement('select');
+		typeSelect.dataset.subjectType = '';
+		typeSelect.dataset.currentType = subject.type;
+		for (const [value, label] of [['english', 'English (HL or FAL)'], ['mathematics', 'Mathematics'], ['life-orientation', 'Life Orientation'], ['other', 'Other subject']]) {
+			const option = document.createElement('option');
+			option.value = value;
+			option.textContent = label;
+			option.selected = value === subject.type;
+			typeSelect.append(option);
+		}
+		typeLabel.append(typeSelect);
+
+		const markLabel = document.createElement('label');
+		markLabel.innerHTML = '<span>Mark (%)</span>';
+		const markInput = document.createElement('input');
+		markInput.type = 'number';
+		markInput.min = '0';
+		markInput.max = '100';
+		markInput.step = '1';
+		markInput.value = String(subject.mark);
+		markInput.required = true;
+		markInput.dataset.subjectMark = '';
+		markLabel.append(markInput);
+
+		const removeButton = document.createElement('button');
+		removeButton.className = 'remove-subject';
+		removeButton.type = 'button';
+		removeButton.textContent = '×';
+		removeButton.dataset.removeSubject = '';
+		removeButton.setAttribute('aria-label', `Remove subject ${index + 1}`);
+
+		row.append(nameLabel, typeLabel, markLabel, removeButton);
+		return row;
+	};
+
+	/** @param {HTMLElement} list */
+	const refreshRemoveButtons = (list) => {
+		const rows = Array.from(list.querySelectorAll('[data-subject-row]'));
+		rows.forEach((row) => {
+			const button = row.querySelector('[data-remove-subject]');
+			if (!(button instanceof HTMLButtonElement)) return;
+			button.hidden = rows.length <= 7;
+		});
+	};
+
+	const updateSubjectControls = () => {
+		const count = originalList.querySelectorAll('[data-subject-row]').length;
+		addSubjectButton.disabled = count >= 12;
+		formStatus.textContent = count >= 12 ? 'Maximum of 12 subjects reached.' : '';
+		refreshRemoveButtons(originalList);
+	};
+
+	const updateSimulation = () => {
+		if (!simulationRowsReady || !originalScore || !selectedMethod) return;
+		const simulated = calculateDatabaseAps(readSubjects(simulationList), selectedMethod);
+		getElement<HTMLElement>('#simulated-total').textContent = String(simulated.total);
+		const difference = simulated.total - originalScore.total;
+		getElement<HTMLElement>('#aps-difference').textContent = difference > 0 ? `+${difference}` : String(difference);
+		getElement<HTMLElement>('#aps-difference').classList.toggle('positive-result', difference > 0);
+
+		const originalSubjects = new Map(originalScore.subjects.map((subject) => [subject.name, subject]));
+		const changes = simulated.subjects
+			.map((subject) => ({ name: subject.name, delta: subject.points - (originalSubjects.get(subject.name)?.points ?? 0) }))
+			.filter((subject) => subject.delta !== 0)
+			.sort((a, b) => b.delta - a.delta);
+		const list = getElement<HTMLUListElement>('#improvement-list');
+		list.replaceChildren();
+		if (changes.length === 0) {
+			const item = document.createElement('li');
+			item.textContent = 'No point changes for these marks.';
+			list.append(item);
+		} else {
+			for (const change of changes) {
+				const item = document.createElement('li');
+				item.textContent = `${change.name}: ${change.delta > 0 ? '+' : ''}${change.delta} ${selectedMethod.shortName} point${Math.abs(change.delta) === 1 ? '' : 's'}`;
+				list.append(item);
+			}
+		}
+	};
+
+	/** @param {{total: number, subjects: Array<{name: string, mark: number, points: number, included: boolean}>}} result */
+	const renderResult = (result) => {
+		getElement<HTMLElement>('#aps-total').textContent = String(result.total);
+		const body = getElement<HTMLTableSectionElement>('#aps-result-rows');
+		body.replaceChildren();
+		for (const subject of result.subjects) {
+			const row = document.createElement('tr');
+			for (const text of [subject.name, `${subject.mark}%`, String(subject.points), subject.included ? 'Yes' : 'No']) {
+				const cell = document.createElement('td');
+				cell.textContent = text;
+				row.append(cell);
+			}
+			body.append(row);
+		}
+		resultSection.hidden = false;
+	};
+
+	for (const list of [originalList, simulationList]) {
+		/** @param {Event} event */
+		list.addEventListener('change', (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLSelectElement) || !target.matches('[data-subject-type]')) return;
+			enforceSingleSubjectType(list, target);
+		});
+
+		/** @param {MouseEvent} event */
+		list.addEventListener('click', (event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const button = target.closest('[data-remove-subject]');
+			if (!(button instanceof HTMLButtonElement) || button.hidden) return;
+			const row = button.closest('[data-subject-row]');
+			if (!row) return;
+			row.remove();
+			refreshRemoveButtons(list);
+			syncSubjectTypeOptions(list);
+			if (list === originalList) updateSubjectControls();
+			if (list === simulationList) updateSimulation();
+		});
+	}
+
+	/** @param {SubmitEvent} event */
+	apsForm.addEventListener('submit', (event) => {
+		event.preventDefault();
+		if (!apsForm.reportValidity()) return;
+		if (!selectedMethod) {
+			window.alert('Please select an institution or scoring method.');
+			return;
+		}
+		const subjects = readSubjects(originalList);
+		const seenSingleTypes = new Set();
+		for (const subject of subjects) {
+			if (!singleSubjectTypes.has(subject.type)) continue;
+			if (seenSingleTypes.has(subject.type)) {
+				window.alert(`You can only select one ${subjectTypeLabels[subject.type]}.`);
+				return;
+			}
+			seenSingleTypes.add(subject.type);
+		}
+		originalScore = calculateDatabaseAps(subjects, selectedMethod);
+		renderResult(originalScore);
+		simulationSection.hidden = false;
+		simulationList.replaceChildren(...readSubjects(originalList).map(createSubjectRow));
+		refreshRemoveButtons(simulationList);
+		syncSubjectTypeOptions(simulationList);
+		simulationRowsReady = true;
+		getElement<HTMLElement>('#original-total').textContent = String(originalScore.total);
+		updateSimulation();
+	});
+
+	addSubjectButton.addEventListener('click', () => {
+		const rows = readSubjects(originalList);
+		if (rows.length >= 12) {
+			updateMethod();
+			updateSubjectControls();
+			return;
+		}
+		const next = rows.length + 1;
+		const newSubject = { name: `Subject ${next}`, type: 'other', mark: 0 };
+		originalList.append(createSubjectRow(newSubject, next - 1));
+		updateSubjectControls();
+		syncSubjectTypeOptions(originalList);
+		populateInstitutionMethods();
+	});
+
+	simulationList.addEventListener('input', updateSimulation);
+	simulationList.addEventListener('change', updateSimulation);
+	institutionSelect.addEventListener('change', () => {
+		simulationList.replaceChildren();
+		resultSection.hidden = true;
+		simulationSection.hidden = true;
+		originalScore = null;
+		simulationRowsReady = false;
+		updateMethod();
+	});
+
+	categorySelect.addEventListener('change', () => {
+		institutionFilter.value = '';
+		simulationList.replaceChildren();
+		resultSection.hidden = true;
+		simulationSection.hidden = true;
+		originalScore = null;
+		simulationRowsReady = false;
+		populateInstitutionMethods();
+	});
+
+	institutionFilter.addEventListener('input', () => {
+		simulationList.replaceChildren();
+		resultSection.hidden = true;
+		simulationSection.hidden = true;
+		originalScore = null;
+		simulationRowsReady = false;
+		populateInstitutionMethods();
+	});
+
+	getElement<HTMLButtonElement>('#reset-aps').addEventListener('click', () => {
+		setTimeout(() => {
+			originalList.replaceChildren(...initialSubjects.map(createSubjectRow));
+			simulationList.replaceChildren();
+			resultSection.hidden = true;
+			simulationSection.hidden = true;
+			originalScore = null;
+			simulationRowsReady = false;
+			updateSubjectControls();
+			updateMethod();
+			syncSubjectTypeOptions(originalList);
+		});
+	});
+
+	populateInstitutionMethods();
+	updateSubjectControls();
+	syncSubjectTypeOptions(originalList);
+
+	getElement<HTMLButtonElement>('#start-simulation').addEventListener('click', () => {
+		simulationSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
+
+	getElement<HTMLButtonElement>('#print-aps').addEventListener('click', () => window.print());
+	getElement<HTMLButtonElement>('#share-aps').addEventListener('click', async () => {
+		if (!selectedMethod || !originalScore) return;
+		const text = `My ${selectedMethod.shortName} APS is ${originalScore.total}. This is an indicative score, not an admission decision.`;
+		if (navigator.share) {
+			await navigator.share({ title: `My ${selectedMethod.shortName} APS`, text });
+		} else if (navigator.clipboard) {
+			await navigator.clipboard.writeText(text);
+			getElement<HTMLElement>('#share-aps').textContent = 'Copied result';
+		} else {
+			window.prompt('Copy your result:', text);
+		}
+	});
+</script>

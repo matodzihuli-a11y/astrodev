@@ -1,0 +1,115 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const universityResult = supabase
+	? await supabase
+		.from('institutions')
+		.select('id,name,province,website,source_url,abbreviation')
+		.eq('institution_type', 'university')
+		.eq('status', 'active')
+		.order('name')
+	: { data: [], error: new Error('Supabase is not configured') };
+const universities = universityResult.data ?? [];
+const error = universityResult.error;
+
+const provinces = [...new Set(universities.map((institution) => institution.province).filter(Boolean))].sort();
+---
+
+<Layout title="Public Universities" description="Search South African public universities by name and province, then visit their official websites.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Institution directory · University</p>
+			<h1>Explore public universities</h1>
+			<p class="section-description">Search the currently sourced directory, compare up to three options, and follow official links for admissions and programme information.</p>
+		</header>
+		<div class="notice notice-info">
+			<strong>Always check the institution's own website.</strong>
+			<span>This directory lists official websites and provinces; it does not certify programme availability, entry requirements, or application dates.</span>
+			<a href="https://www.dhet.gov.za/SitePages/Universities.aspx" target="_blank" rel="noreferrer">DHET university listing ↗</a>
+		</div>
+
+		<div class="directory-controls">
+			<label class="form-field"><span>Search institutions</span><input id="institution-search" type="search" placeholder="Search by university name" /></label>
+			<label class="form-field"><span>Province</span>
+				<select id="province-filter"><option value="">All provinces</option>{provinces.map((province) => <option value={province}>{province}</option>)}
+				</select>
+			</label>
+			<p id="directory-count" class="form-status" role="status" aria-live="polite">{universities.length} public universities listed</p>
+		</div>
+
+		<div class="university-grid directory-grid" id="institution-grid">
+			{universities.map((institution) => (
+				<article class="university-card directory-card" data-institution-card data-search={`${institution.name} ${institution.abbreviation ?? ''}`.toLocaleLowerCase()} data-province={institution.province}>
+					<div class="card-topline">
+						<span class="card-monogram">{institution.name.split(' ').map((word) => word[0]).slice(0, 2).join('')}</span>
+						<span class="card-region">{institution.province}</span>
+					</div>
+					<h2>{institution.name}{institution.abbreviation && ` (${institution.abbreviation})`}</h2>
+					<p class="card-location">South African public university</p>
+					<div class="card-bottom">
+						<a href={institution.website || institution.source_url} target="_blank" rel="noreferrer">Official website ↗</a>
+						<button class="icon-action" type="button" data-compare-institution data-id={institution.id} data-name={institution.name} data-province={institution.province} data-url={institution.website} aria-label={`Add ${institution.name} to compare`}>+</button>
+					</div>
+				</article>
+			))}
+		</div>
+		<p class="form-status" id="directory-status" role="status" aria-live="polite"></p>
+		{error && <p class="notice notice-warning">Supabase data could not be loaded. Please try again later.</p>}
+		<p class="source-note">Institution records are loaded from Supabase. Verify programme and admission details on the institution's official website.</p>
+	</section>
+</Layout>
+
+<script>
+	const search = document.querySelector('#institution-search');
+	const province = document.querySelector('#province-filter');
+	const cards = Array.from(document.querySelectorAll('[data-institution-card]'));
+	const count = document.querySelector('#directory-count');
+	const status = document.querySelector('#directory-status');
+
+	const applyFilters = () => {
+		const query = search.value.trim().toLocaleLowerCase();
+		const selectedProvince = province.value;
+		let visible = 0;
+		for (const card of cards) {
+			const matches = card.dataset.search.includes(query) && (!selectedProvince || card.dataset.province === selectedProvince);
+			card.hidden = !matches;
+			if (matches) visible += 1;
+		}
+		count.textContent = `${visible} ${visible === 1 ? 'university' : 'universities'} found`;
+	};
+
+	const saveInstitution = (button) => {
+		const key = 'edugrind-compare';
+		const items = JSON.parse(localStorage.getItem(key) || '[]');
+		const id = `institution-${button.dataset.id}`;
+		if (items.some((item) => item.id === id)) {
+			status.textContent = 'This institution is already in your comparison.';
+			return;
+		}
+		if (items.length >= 3) {
+			status.textContent = 'Comparison is limited to three options. Remove one on the comparison page first.';
+			return;
+		}
+		items.push({
+			id,
+			kind: 'institution',
+			title: button.dataset.name,
+			institution: button.dataset.name,
+			province: button.dataset.province,
+			aps: 'Not published in this directory',
+			subjects: 'Check the official course page',
+			duration: 'Varies by qualification',
+			tuition: 'Check official fee schedule',
+			url: button.dataset.url,
+		});
+		localStorage.setItem(key, JSON.stringify(items));
+		status.textContent = 'Added to your comparison.';
+	};
+
+	search.addEventListener('input', applyFilters);
+	province.addEventListener('change', applyFilters);
+	document.querySelectorAll('[data-compare-institution]').forEach((button) => {
+		button.addEventListener('click', () => saveInstitution(button));
+	});
+</script>

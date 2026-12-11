@@ -1,0 +1,121 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Career and Subject Guide" description="Explore study pathways from your interests and school subjects. Guidance is a starting point, not an employment guarantee.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Study planning · Explore interests</p>
+			<h1>Explore career and subject pathways</h1>
+			<p class="section-description">Start with what interests you, discover broad study areas, and research the subject requirements for qualifications that appeal to you.</p>
+		</header>
+
+		<div class="notice notice-info">
+			<strong>Guidance, not a prediction.</strong>
+			<span>Career outcomes depend on many factors. Suggested subjects are research prompts, not universal admission requirements or a guarantee of employment.</span>
+		</div>
+
+		<div class="tool-layout">
+			<section class="tool-card">
+				<p class="section-kicker">A starting point</p>
+				<h2>What kind of work interests you?</h2>
+				<label class="form-field" for="interest-select">
+					<span>Choose an area to explore</span>
+					<select id="interest-select">
+						<option value="">Choose an interest</option>
+						<option value="technology">Technology, data, and engineering</option>
+						<option value="people">People, health, and education</option>
+						<option value="business">Business, finance, and law</option>
+						<option value="creative">Creative work and communication</option>
+						<option value="practical">Practical, technical, and trade skills</option>
+						<option value="environment">Environment, food, and agriculture</option>
+					</select>
+				</label>
+				<div class="career-result" id="career-result" aria-live="polite">
+					<p class="empty-state">Choose an interest to see study areas and questions to research.</p>
+				</div>
+			</section>
+			<aside class="tool-card">
+				<p class="section-kicker">Grade 9 subject choices</p>
+				<h2>Keep doors open where you can</h2>
+				<p class="muted-copy">Subject combinations affect later options, but requirements differ by qualification. Before choosing, talk with a teacher or counsellor and check official course requirements for pathways you may want.</p>
+				<ul class="guidance-list">
+					<li>Check whether a pathway requires Mathematics or accepts Mathematical Literacy.</li>
+					<li>Review subject requirements for several related courses, not just one career title.</li>
+					<li>Ask about university and TVET routes, including bridging or alternative entry options.</li>
+				</ul>
+				<a class="button button-outline" href="/courses/">Build a course shortlist</a>
+			</aside>
+		</div>
+		<div class="pathway-grid career-links">
+			<a class="pathway-card" href="/universities/"><span>U</span><strong>University pathways</strong><small>Check each programme's own entry requirements.</small></a>
+			<a class="pathway-card" href="/tvet-colleges/"><span>T</span><strong>TVET pathways</strong><small>Explore vocational routes and practical programmes.</small></a>
+			<a class="pathway-card" href="/study-costs/"><span>R</span><strong>Plan the costs</strong><small>Build a private study budget using your assumptions.</small></a>
+		</div>
+	</section>
+</Layout>
+
+<script>
+	const pathways = {
+		technology: {
+			title: 'Technology, data, and engineering',
+			copy: 'Explore computing, information systems, engineering, and data-related fields. Some qualifications require Mathematics, and engineering programmes may require specific science subjects.',
+			subjects: 'Research Mathematics, Physical Sciences, and language requirements for each qualification.',
+		},
+		people: {
+			title: 'People, health, and education',
+			copy: 'Explore health sciences, education, social sciences, and community-focused study. Regulated programmes may have extra selection steps or limited places.',
+			subjects: 'Check the exact language, Mathematics or Mathematical Literacy, and science requirements for each programme.',
+		},
+		business: {
+			title: 'Business, finance, and law',
+			copy: 'Explore accounting, economics, management, public administration, and legal studies at universities and colleges.',
+			subjects: 'Mathematics requirements differ by qualification; do not assume Mathematical Literacy is accepted for every option.',
+		},
+		creative: {
+			title: 'Creative work and communication',
+			copy: 'Explore design, media, languages, performance, and communication. Portfolios or auditions may be part of selection for some programmes.',
+			subjects: 'Check portfolio, language, and subject requirements on the specific institution page.',
+		},
+		practical: {
+			title: 'Practical, technical, and trade skills',
+			copy: 'Explore engineering trades, construction, hospitality, business services, and occupational learning through vocational and other study routes.',
+			subjects: 'Look for the specific entry grade, subject prerequisites, campus, and accreditation for each programme.',
+		},
+		environment: {
+			title: 'Environment, food, and agriculture',
+			copy: 'Explore agriculture, environmental science, food systems, conservation, and related technical pathways.',
+			subjects: 'Check Mathematics, science, and language prerequisites for the course and campus you are considering.',
+		},
+	};
+	const interestSelect = document.querySelector('#interest-select');
+	const careerResult = document.querySelector('#career-result');
+	interestSelect.addEventListener('change', () => {
+		careerResult.replaceChildren();
+		const pathway = pathways[interestSelect.value];
+		if (!pathway) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-state';
+			empty.textContent = 'Choose an interest to see study areas and questions to research.';
+			careerResult.append(empty);
+			return;
+		}
+		const heading = document.createElement('h3');
+		heading.textContent = pathway.title;
+		const description = document.createElement('p');
+		description.textContent = pathway.copy;
+		const subjects = document.createElement('p');
+		subjects.innerHTML = '<strong>Subject research prompt:</strong> ';
+		subjects.append(document.createTextNode(pathway.subjects));
+		const actions = document.createElement('div');
+		actions.className = 'button-row';
+		for (const [label, href] of [['Universities', '/universities/'], ['TVET colleges', '/tvet-colleges/'], ['Course shortlist', '/courses/']]) {
+			const link = document.createElement('a');
+			link.className = 'button button-outline';
+			link.href = href;
+			link.textContent = label;
+			actions.append(link);
+		}
+		careerResult.append(heading, description, subjects, actions);
+	});
+</script>

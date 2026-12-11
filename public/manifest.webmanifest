@@ -1,0 +1,30 @@
+{
+	"name": "EduGrind",
+	"short_name": "EduGrind",
+	"description": "Free study discovery and planning tools for South African learners.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"background_color": "#f5f6f1",
+	"theme_color": "#ffffff",
+	"icons": [
+		{
+			"src": "/icons/edugrind-icon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any maskable"
+		},
+		{
+			"src": "/icons/edugrind-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/edugrind-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any maskable"
+		}
+	]
+}

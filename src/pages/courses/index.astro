@@ -1,0 +1,281 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { supabase } from '../../lib/supabase';
+
+const institutionResult = supabase
+	? await supabase
+		.from('institutions')
+		.select('id,name,province,institution_type,abbreviation')
+		.in('institution_type', ['university', 'tvet_college'])
+		.eq('status', 'active')
+		.order('name')
+	: { data: [] };
+const institutions = institutionResult.data ?? [];
+
+const programmeResult = supabase
+	? await supabase
+		.from('programmes')
+		.select('id,name,qualification_type,duration_years,institution_id,source_url')
+		.eq('is_active', true)
+		.order('name')
+		.limit(500)
+	: { data: [] };
+const programmes = programmeResult.data ?? [];
+---
+
+<Layout title="Find Courses" description="Build a private course shortlist from requirements you have checked on official institution websites.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Study planning · Course finder</p>
+			<h1>Find and compare courses</h1>
+			<p class="section-description">Choose a qualification from the Supabase catalogue or enter additional details you have verified on an official institution page.</p>
+		</header>
+
+		<div class="notice notice-warning">
+			<strong>Course details are user-entered.</strong>
+			<span>We do not publish unverified APS cut-offs, course fees, or admission claims. Check each qualification on its official institution page before relying on your notes.</span>
+		</div>
+
+		<div class="tool-layout">
+			<section class="tool-card" aria-labelledby="add-course-title">
+				<div class="tool-card-heading"><div><p class="section-kicker">Save on this device</p><h2 id="add-course-title">Add a course you are researching</h2></div></div>
+				<form id="course-form" class="form-grid">
+					<label class="form-field form-field-wide">
+						<span>Qualification name</span>
+						<input name="title" id="course-title" list="course-programmes" required maxlength="120" placeholder="Choose or enter a qualification" />
+						<datalist id="course-programmes">
+							{programmes.map((programme) => <option value={programme.name}>{programme.qualification_type}</option>)}
+						</datalist>
+					</label>
+					<label class="form-field">
+						<span>Institution</span>
+						<select name="institution" id="course-institution" required>
+							<option value="">Choose an institution</option>
+							{institutions.map((institution) => <option value={institution.name}>{institution.name}{institution.abbreviation && ` (${institution.abbreviation})`}</option>)}
+						</select>
+					</label>
+					<label class="form-field">
+						<span>Field of study</span>
+						<input name="field" maxlength="80" placeholder="e.g. Engineering" />
+					</label>
+					<label class="form-field">
+						<span>Qualification type</span>
+						<select name="qualificationType">
+							<option>Degree</option><option>Diploma</option><option>Higher certificate</option>
+							<option>Certificate</option><option>TVET programme</option><option>Other</option>
+						</select>
+					</label>
+					<label class="form-field">
+						<span>Duration (as published)</span>
+						<input name="duration" maxlength="40" placeholder="e.g. 3 years" />
+					</label>
+					<label class="form-field">
+						<span>Estimated annual tuition (R, optional)</span>
+						<input name="tuition" type="number" min="0" step="100" placeholder="Your own verified estimate" />
+					</label>
+					<label class="form-field">
+						<span>Minimum APS (optional)</span>
+						<input name="minAps" type="number" min="0" max="100" step="1" placeholder="Only enter the institution's stated score" />
+					</label>
+					<label class="form-field">
+						<span>Your APS (same institution's method)</span>
+						<input id="learner-aps" type="number" min="0" max="100" step="1" placeholder="Use the institution's own calculator" />
+					</label>
+					<label class="form-field form-field-wide">
+						<span>Required subjects or extra conditions</span>
+						<input name="requirements" maxlength="180" placeholder="Record the official subject and mark requirements" />
+					</label>
+					<label class="form-field form-field-wide">
+						<span>Official course or prospectus URL (HTTPS)</span>
+						<input name="sourceUrl" type="url" placeholder="https://..." />
+					</label>
+					<div class="form-field form-field-wide">
+						<button class="button button-primary" type="submit">Add to my shortlist</button>
+					</div>
+				</form>
+				<p class="fine-print">Catalogue shortlists are saved automatically to your anonymous Supabase session. Your custom notes remain on this page; clear browser storage only if you want to discard them.</p>
+				<p class="form-status" id="course-status" role="status" aria-live="polite"></p>
+			</section>
+
+			<aside class="tool-card sidebar-card">
+				<p class="section-kicker">Using your shortlist</p>
+				<h2>Check each source carefully</h2>
+				<ol class="guidance-list">
+					<li>Open the institution's official course page or prospectus.</li>
+					<li>Record the correct APS method, subject marks, duration, and any extra selection requirements.</li>
+					<li>Compare up to three saved options on the <a href="/compare/">comparison page</a>.</li>
+				</ol>
+				<a class="button button-outline" href="/universities/">Browse official institution websites</a>
+				<a class="text-link inline-link" href="/aps-calculator/">Use the multi-university APS calculator →</a>
+			</aside>
+		</div>
+
+		<section class="tool-card saved-list-card" aria-labelledby="saved-courses-title">
+			<div class="tool-card-heading">
+				<div><p class="section-kicker">Saved automatically</p><h2 id="saved-courses-title">My course shortlist</h2></div>
+				<a class="button button-outline" href="/compare/">Compare saved options</a>
+			</div>
+			<label class="form-field search-field">
+				<span>Search my shortlist</span>
+				<input id="course-search" type="search" placeholder="Search course, institution, or field" />
+			</label>
+			<div id="course-list" class="saved-course-list" aria-live="polite"></div>
+		</section>
+	</section>
+</Layout>
+
+<script define:vars={{ institutions, programmes }}>
+	window.edugrindCatalogue = { institutions, programmes };
+</script>
+
+<script>
+	import { supabase } from '../../lib/supabase';
+	import { getEduGrindGuest } from '../../lib/anonymous-auth';
+
+	const courseForm = document.querySelector('#course-form');
+	const courseList = document.querySelector('#course-list');
+	const status = document.querySelector('#course-status');
+	const search = document.querySelector('#course-search');
+	const catalogue = window.edugrindCatalogue;
+	let shortlist = [];
+
+	const loadShortlist = async () => {
+		if (!supabase) {
+			status.textContent = 'Supabase is not configured.';
+			return;
+		}
+		try {
+			const user = await getEduGrindGuest();
+			const { data, error } = await supabase
+				.from('student_shortlists')
+				.select('id,programme_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id)')
+				.eq('user_id', user.id)
+				.order('added_at', { ascending: false });
+			if (error) throw error;
+			shortlist = data ?? [];
+			renderCourses();
+		} catch (error) {
+			status.textContent = error instanceof Error ? error.message : 'Could not load your shortlist.';
+		}
+	};
+
+	const renderCourses = () => {
+		const query = search.value.trim().toLocaleLowerCase();
+		courseList.replaceChildren();
+		const matches = shortlist.filter((item) => {
+			const programme = item.programmes;
+			const institution = catalogue.institutions.find((entry) => entry.id === programme?.institution_id);
+			return `${programme?.name ?? ''} ${institution?.name ?? ''}`.toLocaleLowerCase().includes(query);
+		});
+		if (matches.length === 0) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-state';
+			empty.textContent = shortlist.length ? 'No saved courses match your search.' : 'No courses saved yet. Add a catalogue programme from the form.';
+			courseList.append(empty);
+			return;
+		}
+
+		for (const item of matches) {
+			const programme = item.programmes;
+			const institution = catalogue.institutions.find((entry) => entry.id === programme?.institution_id);
+			const card = document.createElement('article');
+			card.className = 'saved-course-card';
+			const heading = document.createElement('div');
+			heading.className = 'saved-course-heading';
+			const title = document.createElement('h3');
+			title.textContent = programme?.name ?? 'Saved programme';
+			const institutionName = document.createElement('p');
+			institutionName.textContent = institution?.name ?? 'Institution not recorded';
+			heading.append(title, institutionName);
+
+			const details = document.createElement('dl');
+			details.className = 'course-details';
+			for (const [label, value] of [
+				['Type', programme?.qualification_type],
+				['NQF level', programme?.nqf_level],
+				['Duration', programme?.duration_years ? `${programme.duration_years} year(s)` : 'Not recorded'],
+				['Notes', item.notes || 'None'],
+			]) {
+				const wrapper = document.createElement('div');
+				const term = document.createElement('dt');
+				term.textContent = label;
+				const definition = document.createElement('dd');
+				definition.textContent = value == null || value === '' ? 'Not recorded' : String(value);
+				wrapper.append(term, definition);
+				details.append(wrapper);
+			}
+
+			const actions = document.createElement('div');
+			actions.className = 'card-actions';
+			if (programme?.source_url) {
+				const sourceLink = document.createElement('a');
+				sourceLink.href = programme.source_url;
+				sourceLink.target = '_blank';
+				sourceLink.rel = 'noreferrer';
+				sourceLink.textContent = 'Open official institution source ↗';
+				actions.append(sourceLink);
+			}
+			const removeButton = document.createElement('button');
+			removeButton.className = 'button button-outline';
+			removeButton.type = 'button';
+			removeButton.textContent = 'Remove';
+			removeButton.addEventListener('click', () => removeProgramme(item.programme_id));
+			actions.append(removeButton);
+			card.append(heading, details, actions);
+			courseList.append(card);
+		}
+	};
+
+	const removeProgramme = async (programmeId) => {
+		try {
+			const user = await getEduGrindGuest();
+			const { error } = await supabase
+				.from('student_shortlists')
+				.delete()
+				.eq('user_id', user.id)
+				.eq('programme_id', programmeId);
+			if (error) throw error;
+			status.textContent = 'Removed from your shortlist.';
+			await loadShortlist();
+		} catch (error) {
+			status.textContent = error instanceof Error ? error.message : 'Could not remove the programme.';
+		}
+	};
+
+	courseForm.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (!courseForm.reportValidity()) return;
+		const formData = new FormData(courseForm);
+		const title = String(formData.get('title')).trim();
+		const institutionName = String(formData.get('institution')).trim();
+		const institution = catalogue.institutions.find((entry) => entry.name === institutionName);
+		const programme = institution
+			? catalogue.programmes.find((entry) =>
+				entry.institution_id === institution.id
+				&& entry.name.toLocaleLowerCase() === title.toLocaleLowerCase())
+			: null;
+		if (!institution || !programme) {
+			status.textContent = 'Choose a programme and institution from the Supabase catalogue.';
+			return;
+		}
+		try {
+			const user = await getEduGrindGuest();
+			const notes = [String(formData.get('requirements') || '').trim(), String(formData.get('sourceUrl') || '').trim()].filter(Boolean).join('\n');
+			const { error } = await supabase
+				.from('student_shortlists')
+				.upsert(
+					{ user_id: user.id, programme_id: programme.id, notes },
+					{ onConflict: 'user_id,programme_id', ignoreDuplicates: false },
+				);
+			if (error) throw error;
+			courseForm.reset();
+			status.textContent = 'Your shortlist is saved automatically. No account required.';
+			await loadShortlist();
+		} catch (error) {
+			status.textContent = error instanceof Error ? error.message : 'Could not save the programme.';
+		}
+	});
+
+	search.addEventListener('input', renderCourses);
+	loadShortlist();
+</script>

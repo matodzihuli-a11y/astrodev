@@ -1,0 +1,67 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout title="Study Cost Calculator" description="Estimate annual and monthly study costs using your own assumptions. No fee data is invented or collected.">
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Study planning · Budget</p>
+			<h1>Estimate your study costs</h1>
+			<p class="section-description">Build a personal estimate from figures you have checked. No institution-specific fee estimates are pre-filled in this version.</p>
+		</header>
+		<div class="notice notice-info">
+			<strong>Your figures stay in this browser.</strong>
+			<span>Amounts are planning assumptions, not a quotation or published fee schedule. Confirm tuition and accommodation costs with the institution.</span>
+		</div>
+
+		<div class="tool-layout">
+			<form class="tool-card cost-form" id="cost-form">
+				<div class="tool-card-heading"><div><p class="section-kicker">Annual estimate</p><h2>Enter your expected costs</h2></div></div>
+				<label class="form-field"><span>Tuition and compulsory fees (per year)</span><div class="currency-input"><span>R</span><input name="tuition" type="number" min="0" step="100" value="0" required /></div></label>
+				<label class="form-field"><span>Accommodation (per month)</span><div class="currency-input"><span>R</span><input name="accommodation" type="number" min="0" step="100" value="0" required /></div></label>
+				<label class="form-field"><span>Meals (per month)</span><div class="currency-input"><span>R</span><input name="meals" type="number" min="0" step="100" value="0" required /></div></label>
+				<label class="form-field"><span>Transport (per month)</span><div class="currency-input"><span>R</span><input name="transport" type="number" min="0" step="50" value="0" required /></div></label>
+				<label class="form-field"><span>Books and study materials (per year)</span><div class="currency-input"><span>R</span><input name="books" type="number" min="0" step="50" value="0" required /></div></label>
+				<label class="form-field"><span>Personal expenses (per month)</span><div class="currency-input"><span>R</span><input name="personal" type="number" min="0" step="50" value="0" required /></div></label>
+				<label class="form-field"><span>Other annual costs</span><div class="currency-input"><span>R</span><input name="other" type="number" min="0" step="50" value="0" required /></div></label>
+				<div class="button-row">
+					<button class="button button-primary" type="submit">Calculate estimate</button>
+					<button class="button button-outline" id="reset-costs" type="reset">Reset</button>
+				</div>
+			</form>
+
+			<aside class="tool-card cost-result" aria-live="polite">
+				<p class="section-kicker">Your estimate</p>
+				<h2 id="annual-total">R0</h2>
+				<p>Estimated total per year</p>
+				<div class="cost-result-row"><span>Monthly average</span><strong id="monthly-total">R0</strong></div>
+				<div class="cost-result-row"><span>Tuition and annual fees</span><strong id="tuition-total">R0</strong></div>
+				<p class="fine-print">The monthly average divides the annual estimate by 12; actual cash-flow needs may vary by term and provider deadlines.</p>
+				<button class="button button-outline" id="print-costs" type="button">Print estimate</button>
+			</aside>
+		</div>
+		<p class="source-note">For current fee schedules, use the official institution website. This calculator does not fetch or store fees and does not include funding deductions.</p>
+	</section>
+</Layout>
+
+<script>
+	const form = document.querySelector('#cost-form');
+	const currency = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR', maximumFractionDigits: 0 });
+	const updateEstimate = () => {
+		const data = new FormData(form);
+		const value = (name) => Number(data.get(name) || 0);
+		const annual = value('tuition') + value('books') + value('other')
+			+ 12 * (value('accommodation') + value('meals') + value('transport') + value('personal'));
+		document.querySelector('#annual-total').textContent = currency.format(annual);
+		document.querySelector('#monthly-total').textContent = currency.format(annual / 12);
+		document.querySelector('#tuition-total').textContent = currency.format(value('tuition'));
+	};
+	form.addEventListener('input', updateEstimate);
+	form.addEventListener('submit', (event) => {
+		event.preventDefault();
+		if (form.reportValidity()) updateEstimate();
+	});
+	form.addEventListener('reset', () => setTimeout(updateEstimate));
+	document.querySelector('#print-costs').addEventListener('click', () => window.print());
+	updateEstimate();
+</script>

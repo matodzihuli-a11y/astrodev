@@ -1,0 +1,167 @@
+---
+import mainLogo from '../assets/Main Logo.svg';
+import '../styles/Style.css';
+
+interface Props {
+	title?: string;
+	description?: string;
+}
+
+const {
+	title = 'EduGrind',
+	description = 'Explore South African study options, plan your next steps, and compare pathways with confidence.',
+} = Astro.props;
+
+const navItems = [
+	{ label: 'Home', href: '/' },
+	{ label: 'APS Calculator', href: '/aps-calculator/' },
+	{ label: 'Find Courses', href: '/courses/' },
+	{ label: 'Universities', href: '/universities/' },
+	{ label: 'TVET Colleges', href: '/tvet-colleges/' },
+	{ label: 'Bursaries', href: '/bursaries/' },
+	{ label: 'Study Costs', href: '/study-costs/' },
+	{ label: 'Career Guide', href: '/careers/' },
+	{ label: 'Application Dates', href: '/application-dates/' },
+];
+
+const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="description" content={description} />
+		<meta name="theme-color" content="#ffffff" />
+		<link rel="manifest" href="/manifest.webmanifest" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<title>{pageTitle}</title>
+		<script is:inline>
+			try {
+				const savedTheme = localStorage.getItem('edugrind-theme');
+				const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+				document.documentElement.dataset.theme = savedTheme || (prefersDark ? 'dark' : 'light');
+			} catch (error) {
+				document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: dark)').matches
+					? 'dark'
+					: 'light';
+				console.warn('Could not read the saved theme preference.', error);
+			}
+		</script>
+	</head>
+	<body>
+		<header class="site-header">
+			<div class="header-inner">
+				<a class="brand" href="/" aria-label="EduGrind home">
+					<img src={mainLogo.src} alt="" />
+					<span class="brand-copy">
+						<strong><span class="brand-name-bold">Edu</span><span class="brand-name-regular"><span class="brand-name-green">G</span>rind</span></strong>
+						<span>FIND YOUR PATH. PLAN YOUR FUTURE.</span>
+					</span>
+				</a>
+
+				<nav class="main-nav" id="main-navigation" aria-label="Main navigation">
+					{navItems.map((item) => (
+						<a href={item.href} aria-current={currentPath === item.href.replace(/\/+$/, '') || item.href === '/' && currentPath === '/' ? 'page' : undefined}>
+							{item.label}
+						</a>
+					))}
+				</nav>
+
+				<div class="header-actions">
+					<button class="theme-toggle" type="button" aria-label="Toggle color theme" aria-pressed="false">
+						<svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
+							<circle cx="12" cy="12" r="4"></circle>
+							<path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+						</svg>
+						<svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path>
+						</svg>
+						<span data-theme-label>Dark mode</span>
+					</button>
+					<button
+						class="menu-toggle"
+						type="button"
+						aria-label="Open navigation menu"
+						aria-controls="main-navigation"
+						aria-expanded="false"
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+						<span>Menu</span>
+					</button>
+				</div>
+			</div>
+		</header>
+
+		<main id="main-content"><slot /></main>
+
+		<footer class="site-footer">
+			<div class="footer-inner footer-inner-wide">
+				<a class="footer-brand" href="/">EduGrind <span>Find your path. Plan your future.</span></a>
+				<p>Free study-planning tools. No account needed.</p>
+				<nav aria-label="Footer navigation">
+					<a href="/resources/">Guides</a>
+					<a href="/compare/">Compare</a>
+					<a href="/about/">About</a>
+				</nav>
+			</div>
+			<div class="footer-disclaimer">
+				<p>Admissions, costs, and funding can change. Always confirm details with the official institution or funding provider.</p>
+			</div>
+		</footer>
+
+		<script>
+			const themeToggle = document.querySelector<HTMLButtonElement>('.theme-toggle');
+			const themeLabel = document.querySelector<HTMLElement>('[data-theme-label]');
+			const menuToggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
+			const mainNavigation = document.querySelector<HTMLElement>('#main-navigation');
+			const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+
+			if (!themeToggle || !themeLabel || !menuToggle || !mainNavigation || !themeColor) {
+				throw new Error('Required layout controls are missing.');
+			}
+
+			const syncThemeButton = () => {
+				const isDark = document.documentElement.dataset.theme === 'dark';
+				themeToggle.setAttribute('aria-pressed', String(isDark));
+				themeLabel.textContent = isDark ? 'Light mode' : 'Dark mode';
+				themeColor.setAttribute('content', isDark ? '#111d1d' : '#ffffff');
+			};
+
+			syncThemeButton();
+			themeToggle.addEventListener('click', () => {
+				const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+				document.documentElement.dataset.theme = nextTheme;
+				syncThemeButton();
+				try {
+					localStorage.setItem('edugrind-theme', nextTheme);
+				} catch (error) {
+					console.warn('Could not save the theme preference.', error);
+				}
+			});
+
+			menuToggle.addEventListener('click', () => {
+				const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
+				menuToggle.setAttribute('aria-expanded', String(!isOpen));
+				menuToggle.setAttribute('aria-label', isOpen ? 'Open navigation menu' : 'Close navigation menu');
+				mainNavigation.dataset.open = String(!isOpen);
+			});
+
+			mainNavigation.addEventListener('click', (event) => {
+				if (event.target instanceof HTMLAnchorElement) {
+					menuToggle.setAttribute('aria-expanded', 'false');
+					menuToggle.setAttribute('aria-label', 'Open navigation menu');
+					mainNavigation.dataset.open = 'false';
+				}
+			});
+
+			if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+				navigator.serviceWorker.register('/sw.js').catch((error) => {
+					console.warn('Could not register the offline app shell.', error);
+				});
+			}
+		</script>
+	</body>
+</html>
