@@ -21,6 +21,17 @@ const featuredResult = supabase
 		.order('name')
 	: { data: [] };
 const featuredUniversities = featuredResult.data ?? [];
+
+const calendarSeed = [
+	{ institution_name: 'University of Cape Town', institution_type: 'university', event_type: 'Application close', title: 'UCT 2027 undergraduate applications close', description: 'Confirm programme-specific dates on the official UCT site.', start_date: '2026-07-31', end_date: '2026-07-31', source_url: 'https://uct.ac.za/admissions/undergraduate-admissions' },
+	{ institution_name: 'University of the Witwatersrand', institution_type: 'university', event_type: 'Application close', title: 'Wits 2027 undergraduate applications close', description: 'Confirm programme and quota details with Wits.', start_date: '2026-09-30', end_date: '2026-09-30', source_url: 'https://www.wits.ac.za/applications/' },
+	{ institution_name: 'University of Johannesburg', institution_type: 'university', event_type: 'Application close', title: 'UJ 2027 undergraduate applications close', description: 'Some programmes may close earlier.', start_date: '2026-10-31', end_date: '2026-10-31', source_url: 'https://www.uj.ac.za/admission-aid/' },
+	{ institution_name: 'University of Cape Town', institution_type: 'university', event_type: 'Open Day', title: 'UCT Open Day', description: 'Confirm the next scheduled date before travelling.', start_date: '2027-03-06', end_date: '2027-03-06', source_url: 'https://uct.ac.za/admissions/undergraduate-admissions' },
+	{ institution_name: 'University of Pretoria', institution_type: 'university', event_type: 'Orientation', title: 'UP 2027 first-year orientation', description: 'Confirm the published programme timetable.', start_date: '2027-01-18', end_date: '2027-01-22', source_url: 'https://www.up.ac.za/admission-and-registration' },
+	{ institution_name: 'Northlink TVET College', institution_type: 'tvet_college', event_type: 'Application close', title: 'Northlink 2027 applications close', description: 'Dates vary by campus and programme.', start_date: '2026-11-30', end_date: '2026-11-30', source_url: 'https://www.northlink.co.za/admissions/' },
+	{ institution_name: 'False Bay TVET College', institution_type: 'tvet_college', event_type: 'Application close', title: 'False Bay TVET 2027 applications close', description: 'Dates vary by campus and programme.', start_date: '2026-11-30', end_date: '2026-11-30', source_url: 'https://falsebaycollege.co.za/apply/' },
+	{ institution_name: 'South African public TVET colleges', institution_type: 'tvet_college', event_type: 'Open Day', title: 'Public TVET college open days', description: 'Check the selected college for campus dates.', start_date: '2027-05-15', end_date: '2027-05-15', source_url: 'https://www.dhet.gov.za/SitePages/TVETColleges.aspx' },
+];
 ---
 
 <Layout title="EduGrind" description="Discover South African study options, calculate a verified Wits APS, and plan your next education steps.">
@@ -91,6 +102,249 @@ const featuredUniversities = featuredResult.data ?? [];
 			</a>
 		</div>
 	</section>
+
+	<section class="calendar-section page-width" id="events-calendar" aria-labelledby="calendar-title">
+		<div class="section-heading calendar-heading">
+			<div>
+				<p class="section-kicker">Admissions timeline</p>
+				<h2 id="calendar-title">Study event calendar</h2>
+				<p class="section-description">Open days, application closes, orientations and holidays from universities and TVET colleges.</p>
+			</div>
+			<a class="text-link section-link" href="/application-dates/">View application dates <span aria-hidden="true">→</span></a>
+		</div>
+
+		<div class="calendar-toolbar">
+			<div class="calendar-month-controls" aria-label="Calendar month controls">
+				<button type="button" id="calendar-prev" aria-label="Previous month">←</button>
+				<strong id="calendar-month"></strong>
+				<button type="button" id="calendar-next" aria-label="Next month">→</button>
+				<button type="button" id="calendar-today">Today</button>
+			</div>
+			<label class="calendar-institution-filter">
+				<span>Institution</span>
+				<select id="institution-filter">
+					<option value="all">All institutions</option>
+					<option value="university">Universities</option>
+					<option value="tvet_college">TVET colleges</option>
+				</select>
+			</label>
+		</div>
+
+		<div class="calendar-type-filters" aria-label="Filter calendar by event type">
+			<button type="button" class="calendar-filter is-active" data-event-type="all" aria-pressed="true">All events</button>
+			<button type="button" class="calendar-filter" data-event-type="Open Day" aria-pressed="false">Open Day</button>
+			<button type="button" class="calendar-filter" data-event-type="Application close" aria-pressed="false">Application close</button>
+			<button type="button" class="calendar-filter" data-event-type="Orientation" aria-pressed="false">Orientation</button>
+			<button type="button" class="calendar-filter" data-event-type="Holidays" aria-pressed="false">Holidays</button>
+		</div>
+
+		<div class="calendar-layout">
+			<div class="calendar-grid-shell">
+				<div class="calendar-weekdays" aria-hidden="true">
+					<span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+				</div>
+				<div class="calendar-grid" id="calendar-grid" aria-label="Monthly event calendar"></div>
+			</div>
+			<aside class="calendar-upcoming" aria-labelledby="upcoming-title">
+				<div class="calendar-upcoming-heading">
+					<p class="section-kicker">Coming up</p>
+					<h3 id="upcoming-title">Next events</h3>
+				</div>
+				<div id="calendar-upcoming-list"></div>
+			</aside>
+		</div>
+		<p class="calendar-source-note" id="calendar-status">Dates are planning indicators. Confirm them with the official institution before relying on them.</p>
+	</section>
+
+	<script type="application/json" id="calendar-seed" set:html={JSON.stringify(calendarSeed)}></script>
+	<script>
+		import { supabase } from '../lib/supabase';
+
+		type CalendarEvent = {
+			institution_name: string;
+			institution_type: 'university' | 'tvet_college';
+			event_type: 'Open Day' | 'Application close' | 'Orientation' | 'Holidays';
+			title: string;
+			description?: string;
+			start_date: string;
+			end_date: string;
+			source_url?: string;
+		};
+
+		const seedNode = document.querySelector<HTMLScriptElement>('script#calendar-seed');
+		let events: CalendarEvent[] = seedNode?.textContent ? JSON.parse(seedNode.textContent) : [];
+		let activeEventType = 'all';
+		let activeInstitution = 'all';
+		const today = new Date();
+		let visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+
+		const monthLabel = document.querySelector<HTMLElement>('#calendar-month');
+		const grid = document.querySelector<HTMLElement>('#calendar-grid');
+		const upcomingList = document.querySelector<HTMLElement>('#calendar-upcoming-list');
+		const status = document.querySelector<HTMLElement>('#calendar-status');
+		const institutionFilter = document.querySelector<HTMLSelectElement>('#institution-filter');
+
+		const toDate = (value: string) => new Date(`${value}T00:00:00`);
+		const sameDay = (a: Date, b: Date) =>
+			a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+		const eventOccursOn = (event: CalendarEvent, date: Date) =>
+			date >= toDate(event.start_date) && date <= toDate(event.end_date);
+
+		const filteredEvents = () => events.filter((event) =>
+			(activeEventType === 'all' || event.event_type === activeEventType) &&
+			(activeInstitution === 'all' || event.institution_type === activeInstitution)
+		);
+
+		const shortDate = (date: string) => toDate(date).toLocaleDateString('en-ZA', {
+			day: 'numeric',
+			month: 'short',
+		});
+
+		const renderCalendar = () => {
+			if (!monthLabel || !grid) return;
+			monthLabel.textContent = visibleMonth.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
+
+			const year = visibleMonth.getFullYear();
+			const month = visibleMonth.getMonth();
+			const firstDay = new Date(year, month, 1);
+			const gridStart = new Date(year, month, 1 - firstDay.getDay());
+			const filtered = filteredEvents();
+
+			grid.replaceChildren();
+			for (let index = 0; index < 42; index += 1) {
+				const date = new Date(gridStart);
+				date.setDate(gridStart.getDate() + index);
+				const dayEvents = filtered.filter((event) => eventOccursOn(event, date));
+				const cell = document.createElement('div');
+				cell.className = 'calendar-day';
+				if (date.getMonth() !== month) cell.classList.add('is-outside');
+				if (sameDay(date, today)) cell.classList.add('is-today');
+
+				const dayNumber = document.createElement('span');
+				dayNumber.className = 'calendar-day-number';
+				dayNumber.textContent = String(date.getDate());
+				cell.append(dayNumber);
+
+				for (const event of dayEvents.slice(0, 3)) {
+					const item = document.createElement('button');
+					item.type = 'button';
+					item.className = `calendar-event calendar-event-${event.event_type.toLowerCase().replaceAll(' ', '-')}`;
+					item.textContent = event.title;
+					item.title = `${event.title} - ${event.institution_name}`;
+					item.addEventListener('click', () => showEvent(event));
+					cell.append(item);
+				}
+
+				if (dayEvents.length > 3) {
+					const more = document.createElement('span');
+					more.className = 'calendar-more';
+					more.textContent = `+${dayEvents.length - 3} more`;
+					cell.append(more);
+				}
+				grid.append(cell);
+			}
+
+			renderUpcoming(filtered);
+		};
+
+		const renderUpcoming = (filtered: CalendarEvent[]) => {
+			if (!upcomingList) return;
+			const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+			const upcoming = [...filtered]
+				.filter((event) => toDate(event.end_date) >= start)
+				.sort((a, b) => toDate(a.start_date).getTime() - toDate(b.start_date).getTime())
+				.slice(0, 5);
+
+			upcomingList.replaceChildren();
+			if (!upcoming.length) {
+				const empty = document.createElement('p');
+				empty.className = 'calendar-empty';
+				empty.textContent = 'No events match these filters.';
+				upcomingList.append(empty);
+				return;
+			}
+
+			for (const event of upcoming) {
+				const item = document.createElement('article');
+				item.className = 'calendar-upcoming-item';
+				const date = document.createElement('span');
+				date.className = 'calendar-upcoming-date';
+				date.textContent = event.start_date === event.end_date
+					? shortDate(event.start_date)
+					: `${shortDate(event.start_date)} - ${shortDate(event.end_date)}`;
+				const copy = document.createElement('div');
+				copy.innerHTML = `<strong>${event.title}</strong><small>${event.institution_name}</small>`;
+				item.append(date, copy);
+				item.addEventListener('click', () => showEvent(event));
+				upcomingList.append(item);
+			}
+		};
+
+		const showEvent = (event: CalendarEvent) => {
+			const detail = document.createElement('article');
+			detail.className = 'calendar-event-detail';
+			detail.innerHTML = `
+				<button type="button" aria-label="Close event details">×</button>
+				<p>${event.event_type}</p>
+				<h3>${event.title}</h3>
+				<strong>${event.institution_name}</strong>
+				<span>${shortDate(event.start_date)}${event.start_date !== event.end_date ? ` - ${shortDate(event.end_date)}` : ''}</span>
+				${event.description ? `<small>${event.description}</small>` : ''}
+				${event.source_url ? `<a href="${event.source_url}" target="_blank" rel="noreferrer">Official source ↗</a>` : ''}
+			`;
+			const close = detail.querySelector('button');
+			close?.addEventListener('click', () => detail.remove());
+			document.querySelector('.calendar-layout')?.append(detail);
+		};
+
+		document.querySelector('#calendar-prev')?.addEventListener('click', () => {
+			visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+			renderCalendar();
+		});
+		document.querySelector('#calendar-next')?.addEventListener('click', () => {
+			visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+			renderCalendar();
+		});
+		document.querySelector('#calendar-today')?.addEventListener('click', () => {
+			visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+			renderCalendar();
+		});
+
+		document.querySelectorAll<HTMLButtonElement>('.calendar-filter').forEach((button) => {
+			button.addEventListener('click', () => {
+				activeEventType = button.dataset.eventType ?? 'all';
+				document.querySelectorAll<HTMLButtonElement>('.calendar-filter').forEach((item) => {
+					const isActive = item === button;
+					item.classList.toggle('is-active', isActive);
+					item.setAttribute('aria-pressed', String(isActive));
+				});
+				renderCalendar();
+			});
+		});
+
+		institutionFilter?.addEventListener('change', () => {
+			activeInstitution = institutionFilter.value;
+			renderCalendar();
+		});
+
+		if (supabase) {
+			supabase
+				.from('events_calendar')
+				.select('institution_name,institution_type,event_type,title,description,start_date,end_date,source_url')
+				.eq('is_active', true)
+				.order('start_date', { ascending: true })
+				.then(({ data, error }) => {
+					if (!error && data?.length) {
+						events = data as CalendarEvent[];
+						if (status) status.textContent = 'Live calendar data loaded. Confirm dates with each official institution.';
+						renderCalendar();
+					}
+				});
+		}
+
+		renderCalendar();
+	</script>
 
 	<section class="discovery-section" id="universities" aria-labelledby="universities-title">
 		<div class="page-width">
