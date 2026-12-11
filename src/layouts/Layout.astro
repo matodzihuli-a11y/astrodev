@@ -149,6 +149,15 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 				mainNavigation.dataset.open = String(!isOpen);
 			});
 
+			document.addEventListener('keydown', (event) => {
+				if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+					menuToggle.setAttribute('aria-expanded', 'false');
+					menuToggle.setAttribute('aria-label', 'Open navigation menu');
+					mainNavigation.dataset.open = 'false';
+					menuToggle.focus();
+				}
+			});
+
 			mainNavigation.addEventListener('click', (event) => {
 				if (event.target instanceof HTMLAnchorElement) {
 					menuToggle.setAttribute('aria-expanded', 'false');

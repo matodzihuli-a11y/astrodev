@@ -324,13 +324,13 @@ h3 {
 }
 
 .button-primary {
-	background: var(--brand);
+	background: #1f6f5a;
 	color: #fff;
-	box-shadow: 0 8px 18px rgb(23 103 93 / 20%);
+	box-shadow: 0 10px 22px rgb(23 103 93 / 24%);
 }
 
 .button-primary:hover {
-	background: var(--brand-hover);
+	background: #185e4b;
 }
 
 .button-primary svg,
@@ -897,6 +897,20 @@ h3 {
 		width: min(100% - 36px, 520px);
 	}
 
+	.theme-toggle {
+		width: 42px;
+		justify-content: center;
+		padding-inline: 0;
+	}
+
+	.theme-toggle [data-theme-label] {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+
 	.header-inner {
 		min-height: 72px;
 		gap: 12px;
@@ -946,7 +960,24 @@ h3 {
 	}
 
 	.hero-description {
-		font-size: 14px;
+		font-size: 15px;
+	}
+
+	.hero-actions {
+		align-items: stretch;
+		gap: 10px;
+	}
+
+	.hero-actions .button-primary,
+	.hero-actions .text-link {
+		width: 100%;
+	}
+
+	.hero-actions .text-link {
+		min-height: 44px;
+		justify-content: center;
+		padding-block: 12px;
+		text-align: center;
 	}
 
 	.hero-note {
@@ -1798,18 +1829,23 @@ h3 {
 	grid-template-columns: 44px 1fr auto;
 	align-items: center;
 	gap: 15px;
+	min-height: 92px;
 	padding: 18px;
 	border: 1px solid var(--line);
 	border-radius: var(--radius-md);
 	background: var(--surface);
 	text-decoration: none;
-	transition: transform 160ms ease, box-shadow 160ms ease;
+	transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
 .tool-launch-card:hover,
 .pathway-card:hover {
 	transform: translateY(-2px);
 	box-shadow: var(--shadow);
+}
+
+.tool-launch-card:hover {
+	border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
 }
 
 .tool-launch-card > span:nth-child(2) {
@@ -1820,14 +1856,14 @@ h3 {
 .tool-launch-card strong,
 .pathway-card strong {
 	color: var(--ink-strong);
-	font-size: 13px;
+	font-size: 14px;
 }
 
 .tool-launch-card small,
 .pathway-card small {
 	color: var(--muted);
-	font-size: 10px;
-	line-height: 1.5;
+	font-size: 11px;
+	line-height: 1.55;
 }
 
 .tool-icon,
