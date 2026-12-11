@@ -25,7 +25,7 @@ const programmes = programmeResult.data ?? [];
 const qualificationResult = supabase
 	? await supabase
 		.from('qualifications')
-		.select('id,saqa_id,name,qualification_type,field_of_study,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+		.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
 		.eq('is_active', true)
 		.order('name')
 		.limit(10000)
@@ -273,7 +273,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			}
 			const { data, error } = await supabase
 				.from('qualifications')
-				.select('id,saqa_id,name,qualification_type,field_of_study,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+				.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
 				.eq('is_active', true)
 				.ilike('name', `${text}%`)
 				.order('name')
@@ -330,7 +330,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			const user = await getEduGrindGuest();
 			const { data, error } = await supabase
 				.from('student_shortlists')
-				.select('id,programme_id,qualification_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id),qualifications(id,name,qualification_type,field_of_study,nqf_level,duration_years,minimum_aps,saqa_url,source_url)')
+				.select('id,programme_id,qualification_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id),qualifications(id,name,qualification_type,nqf_level,duration_years,minimum_aps,saqa_url,source_url)')
 				.eq('user_id', user.id)
 				.order('added_at', { ascending: false });
 			if (error) throw error;
