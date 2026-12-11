@@ -20,6 +20,23 @@ Deno.serve(async (request) => {
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey);
+  const inferFieldOfStudy = (name: string) => {
+    const text = name.toLocaleLowerCase();
+    if (/engineering|engineer/.test(text)) return 'Engineering';
+    if (/health|nursing|medicine|medical|pharmacy|therapy|clinical/.test(text)) return 'Health Sciences';
+    if (/education|teaching|teacher/.test(text)) return 'Education';
+    if (/information technology|computer science|computing|software|informatics|data science/.test(text)) return 'Information Technology';
+    if (/law|legal/.test(text)) return 'Law';
+    if (/accounting|finance|business|management|commerce|economics|marketing|human resource/.test(text)) return 'Business and Management';
+    if (/agriculture|agricultural|horticulture|forestry/.test(text)) return 'Agriculture';
+    if (/architecture|construction|building|town planning|quantity survey/.test(text)) return 'Architecture and Built Environment';
+    if (/environment|conservation|nature|sustainability/.test(text)) return 'Environmental Studies';
+    if (/hospitality|tourism|culinary|hotel/.test(text)) return 'Hospitality and Tourism';
+    if (/social work|social science|psychology|human settlements|sociology/.test(text)) return 'Social Sciences';
+    if (/art|design|music|film|media|communication|language|history|philosophy/.test(text)) return 'Arts and Humanities';
+    if (/science|scientific|biology|chemistry|physics|mathematics|statistics|geology/.test(text)) return 'Science';
+    return 'Other';
+  };
   const run = await supabase
     .from('qualification_sync_runs')
     .insert({ source: 'SAQA', status: 'running' })
@@ -85,6 +102,7 @@ Deno.serve(async (request) => {
         await supabase.from('qualifications').upsert({
           saqa_id: saqaId,
           name,
+          field_of_study: inferFieldOfStudy(name),
           saqa_url: `${base}/showQualification.php?id=${saqaId}`,
           saqa_status: 'registered',
           is_active: true,

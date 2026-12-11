@@ -3,6 +3,7 @@ create table if not exists public.qualifications (
   saqa_id text unique,
   name text not null,
   qualification_type text,
+  field_of_study text,
   nqf_level integer,
   nqf_level_label text,
   minimum_credits integer,
@@ -18,6 +19,9 @@ create table if not exists public.qualifications (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.qualifications
+  add column if not exists field_of_study text;
 
 create table if not exists public.institution_qualification_offerings (
   id uuid primary key default gen_random_uuid(),

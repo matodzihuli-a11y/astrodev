@@ -25,7 +25,7 @@ const programmes = programmeResult.data ?? [];
 const qualificationResult = supabase
 	? await supabase
 		.from('qualifications')
-		.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+		.select('id,saqa_id,name,qualification_type,field_of_study,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
 		.eq('is_active', true)
 		.order('name')
 		.limit(10000)
@@ -97,7 +97,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 					</label>
 					<label class="form-field">
 						<span>Field of study</span>
-						<input name="field" maxlength="80" placeholder="e.g. Engineering" />
+						<input name="field" id="course-field-of-study" maxlength="80" readonly placeholder="Prepopulated from the qualification" />
 					</label>
 					<label class="form-field">
 						<span>Estimated annual tuition (R, optional)</span>
@@ -169,12 +169,30 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 	const qualificationType = document.querySelector('#course-qualification-type');
 	const minimumAps = document.querySelector('#course-min-aps');
 	const duration = document.querySelector('#course-duration');
+	const fieldOfStudy = document.querySelector('#course-field-of-study');
 	const catalogue = window.edugrindCatalogue;
 	let shortlist = [];
 
 	let qualificationSearchTimer;
 	const qualificationLabel = (qualification) =>
 		`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`;
+	const inferFieldOfStudy = (name) => {
+		const text = String(name || '').toLocaleLowerCase();
+		if (/engineering|engineer/.test(text)) return 'Engineering';
+		if (/health|nursing|medicine|medical|pharmacy|therapy|clinical/.test(text)) return 'Health Sciences';
+		if (/education|teaching|teacher/.test(text)) return 'Education';
+		if (/information technology|computer science|computing|software|informatics|data science/.test(text)) return 'Information Technology';
+		if (/law|legal/.test(text)) return 'Law';
+		if (/accounting|finance|business|management|commerce|economics|marketing|human resource/.test(text)) return 'Business and Management';
+		if (/agriculture|agricultural|horticulture|forestry/.test(text)) return 'Agriculture';
+		if (/architecture|construction|building|town planning|quantity survey/.test(text)) return 'Architecture and Built Environment';
+		if (/environment|conservation|nature|sustainability/.test(text)) return 'Environmental Studies';
+		if (/hospitality|tourism|culinary|hotel/.test(text)) return 'Hospitality and Tourism';
+		if (/social work|social science|psychology|human settlements|sociology/.test(text)) return 'Social Sciences';
+		if (/art|design|music|film|media|communication|language|history|philosophy/.test(text)) return 'Arts and Humanities';
+		if (/science|scientific|biology|chemistry|physics|mathematics|statistics|geology/.test(text)) return 'Science';
+		return 'Other';
+	};
 
 	const selectQualification = (qualification) => {
 		institutionSelect.replaceChildren();
@@ -182,6 +200,9 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 		qualificationIdInput.value = qualification?.id ?? '';
 
 		qualificationType.value = qualification?.qualification_type || '';
+		fieldOfStudy.value = qualification
+			? (qualification.field_of_study || inferFieldOfStudy(qualification.name))
+			: '';
 		minimumAps.value = qualification?.minimum_aps == null ? '' : String(qualification.minimum_aps);
 		duration.value = qualification?.duration_years == null
 			? ''
@@ -252,7 +273,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			}
 			const { data, error } = await supabase
 				.from('qualifications')
-				.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
+				.select('id,saqa_id,name,qualification_type,field_of_study,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
 				.eq('is_active', true)
 				.ilike('name', `${text}%`)
 				.order('name')
@@ -309,7 +330,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			const user = await getEduGrindGuest();
 			const { data, error } = await supabase
 				.from('student_shortlists')
-				.select('id,programme_id,qualification_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id),qualifications(id,name,qualification_type,nqf_level,duration_years,minimum_aps,saqa_url,source_url)')
+				.select('id,programme_id,qualification_id,added_at,notes,programmes(id,name,qualification_type,nqf_level,duration_years,source_url,institution_id),qualifications(id,name,qualification_type,field_of_study,nqf_level,duration_years,minimum_aps,saqa_url,source_url)')
 				.eq('user_id', user.id)
 				.order('added_at', { ascending: false });
 			if (error) throw error;
@@ -355,6 +376,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			details.className = 'course-details';
 			for (const [label, value] of [
 				['Type', qualification?.qualification_type ?? programme?.qualification_type],
+				['Field of study', qualification?.field_of_study ?? (qualification?.name ? inferFieldOfStudy(qualification.name) : 'Not recorded')],
 				['NQF level', qualification?.nqf_level ?? programme?.nqf_level],
 				['Minimum APS', qualification?.minimum_aps],
 				['Duration', (qualification?.duration_years ?? programme?.duration_years) ? `${qualification?.duration_years ?? programme?.duration_years} year(s)` : 'Not recorded'],
@@ -447,6 +469,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 		const duration = String(formData.get('duration') || '').trim();
 		const tuition = String(formData.get('tuition') || '').trim();
 		const minAps = String(formData.get('minAps') || '').trim();
+		const field = String(formData.get('field') || '').trim();
 		const comparison = saveCourseForComparison({
 			id: `course-${qualification.id}-${institution.id}`,
 			kind: 'course',
@@ -454,6 +477,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 			institution: institutionName,
 			province: institution?.province || 'Not recorded',
 			aps: qualification.minimum_aps == null ? 'Not recorded in qualification register' : String(qualification.minimum_aps),
+			field: field || qualification.field_of_study || inferFieldOfStudy(qualification.name),
 			subjects: requirements || 'Check the official course page',
 			duration: duration || (qualification.duration_years ? `${qualification.duration_years} year(s)` : 'Not recorded'),
 			tuition: tuition ? `R ${tuition} annual (entered by you)` : 'Check official fee schedule',
@@ -468,6 +492,7 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 					sourceUrl,
 					tuition ? `Tuition: R ${tuition}` : '',
 					`Institution: ${institutionName}`,
+					`Field of study: ${field || qualification.field_of_study || inferFieldOfStudy(qualification.name)}`,
 				].filter(Boolean).join('\n');
 				const { error } = await supabase
 					.from('student_shortlists')
