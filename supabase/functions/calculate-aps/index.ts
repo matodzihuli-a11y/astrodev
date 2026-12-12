@@ -88,7 +88,16 @@ Deno.serve(async (request) => {
       .eq('user_id', userData.user.id)
       .maybeSingle();
     if (profileError) throw profileError;
-    if (!profile) throw new Error('Student profile not found');
+    let studentProfile = profile;
+    if (!studentProfile) {
+      const { data: createdProfile, error: createProfileError } = await adminClient
+        .from('student_profiles')
+        .insert({ user_id: userData.user.id })
+        .select('id')
+        .single();
+      if (createProfileError) throw createProfileError;
+      studentProfile = createdProfile;
+    }
 
     const { data: assignment, error: assignmentError } = await adminClient
       .from('programme_methodology_assignments')
@@ -236,7 +245,7 @@ Deno.serve(async (request) => {
     const { data: calculation, error: calculationError } = await adminClient
       .from('aps_calculations')
       .insert({
-        student_id: profile.id,
+        student_id: studentProfile.id,
         programme_id: programmeId,
         methodology_id: methodology.id,
         methodology_version: methodology.version,

@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
 import { supabase } from '../lib/supabase';
 import heroImage from '../assets/pexels-yankrukov-8199762.webp';
@@ -59,12 +58,11 @@ const calendarSeed = [
 
 		<div class="hero-art">
 			<div class="art-label"><span></span> Your next chapter</div>
-			<Image
+			<img
 				class="campus-illustration"
-				src={heroImage}
+				src={heroImage.src}
 				alt="Students studying together in a library"
-				width={1120}
-				format="webp"
+				width="1120"
 			/>
 			<div class="art-caption">
 				<span class="caption-icon" aria-hidden="true">✦</span>
@@ -173,18 +171,18 @@ const calendarSeed = [
 			source_url?: string;
 		};
 
-		const seedNode = document.querySelector<HTMLScriptElement>('script#calendar-seed');
+		const seedNode = document.querySelector('script#calendar-seed');
 		let events: CalendarEvent[] = seedNode?.textContent ? JSON.parse(seedNode.textContent) : [];
 		let activeEventType = 'all';
 		let activeInstitution = 'all';
 		const today = new Date();
 		let visibleMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
-		const monthLabel = document.querySelector<HTMLElement>('#calendar-month');
-		const grid = document.querySelector<HTMLElement>('#calendar-grid');
-		const upcomingList = document.querySelector<HTMLElement>('#calendar-upcoming-list');
-		const status = document.querySelector<HTMLElement>('#calendar-status');
-		const institutionFilter = document.querySelector<HTMLSelectElement>('#institution-filter');
+		const monthLabel = document.querySelector('#calendar-month');
+		const grid = document.querySelector('#calendar-grid');
+		const upcomingList = document.querySelector('#calendar-upcoming-list');
+		const status = document.querySelector('#calendar-status');
+		const institutionFilter = document.querySelector('#institution-filter');
 
 		const toDate = (value: string) => new Date(`${value}T00:00:00`);
 		const sameDay = (a: Date, b: Date) =>
@@ -276,27 +274,58 @@ const calendarSeed = [
 					? shortDate(event.start_date)
 					: `${shortDate(event.start_date)} - ${shortDate(event.end_date)}`;
 				const copy = document.createElement('div');
-				copy.innerHTML = `<strong>${event.title}</strong><small>${event.institution_name}</small>`;
+				const title = document.createElement('strong');
+				title.textContent = event.title;
+				const institution = document.createElement('small');
+				institution.textContent = event.institution_name;
+				copy.append(title, institution);
 				item.append(date, copy);
 				item.addEventListener('click', () => showEvent(event));
 				upcomingList.append(item);
 			}
 		};
 
+		const getSafeSourceUrl = (value?: string) => {
+			if (!value) return null;
+			try {
+				const url = new URL(value);
+				return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+			} catch {
+				return null;
+			}
+		};
+
 		const showEvent = (event: CalendarEvent) => {
 			const detail = document.createElement('article');
 			detail.className = 'calendar-event-detail';
-			detail.innerHTML = `
-				<button type="button" aria-label="Close event details">×</button>
-				<p>${event.event_type}</p>
-				<h3>${event.title}</h3>
-				<strong>${event.institution_name}</strong>
-				<span>${shortDate(event.start_date)}${event.start_date !== event.end_date ? ` - ${shortDate(event.end_date)}` : ''}</span>
-				${event.description ? `<small>${event.description}</small>` : ''}
-				${event.source_url ? `<a href="${event.source_url}" target="_blank" rel="noreferrer">Official source ↗</a>` : ''}
-			`;
-			const close = detail.querySelector('button');
-			close?.addEventListener('click', () => detail.remove());
+			const close = document.createElement('button');
+			close.type = 'button';
+			close.setAttribute('aria-label', 'Close event details');
+			close.textContent = '×';
+			close.addEventListener('click', () => detail.remove());
+			const type = document.createElement('p');
+			type.textContent = event.event_type;
+			const title = document.createElement('h3');
+			title.textContent = event.title;
+			const institution = document.createElement('strong');
+			institution.textContent = event.institution_name;
+			const date = document.createElement('span');
+			date.textContent = `${shortDate(event.start_date)}${event.start_date !== event.end_date ? ` - ${shortDate(event.end_date)}` : ''}`;
+			detail.append(close, type, title, institution, date);
+			if (event.description) {
+				const description = document.createElement('small');
+				description.textContent = event.description;
+				detail.append(description);
+			}
+			const safeUrl = getSafeSourceUrl(event.source_url);
+			if (safeUrl) {
+				const source = document.createElement('a');
+				source.href = safeUrl;
+				source.target = '_blank';
+				source.rel = 'noreferrer';
+				source.textContent = 'Official source ↗';
+				detail.append(source);
+			}
 			document.querySelector('.calendar-layout')?.append(detail);
 		};
 
@@ -313,10 +342,10 @@ const calendarSeed = [
 			renderCalendar();
 		});
 
-		document.querySelectorAll<HTMLButtonElement>('.calendar-filter').forEach((button) => {
+		document.querySelectorAll('.calendar-filter').forEach((button) => {
 			button.addEventListener('click', () => {
 				activeEventType = button.dataset.eventType ?? 'all';
-				document.querySelectorAll<HTMLButtonElement>('.calendar-filter').forEach((item) => {
+				document.querySelectorAll('.calendar-filter').forEach((item) => {
 					const isActive = item === button;
 					item.classList.toggle('is-active', isActive);
 					item.setAttribute('aria-pressed', String(isActive));
@@ -335,6 +364,7 @@ const calendarSeed = [
 				.from('events_calendar')
 				.select('institution_name,institution_type,event_type,title,description,start_date,end_date,source_url')
 				.eq('is_active', true)
+				.eq('is_verified', true)
 				.order('start_date', { ascending: true })
 				.then(({ data, error }) => {
 					if (!error && data?.length) {

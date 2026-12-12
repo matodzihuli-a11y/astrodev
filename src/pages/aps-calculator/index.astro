@@ -216,14 +216,13 @@ databaseMethods.sort((a, b) => {
 
 <script>
 	/**
-	 * @template {HTMLElement} T
 	 * @param {string} selector
-	 * @returns {T}
+	 * @returns {HTMLElement}
 	 */
 	const getElement = (selector) => {
 		const element = document.querySelector(selector);
 		if (!element) throw new Error(`Required element not found: ${selector}`);
-		return /** @type {T} */ (element);
+		return element;
 	};
 
 	/** @type {Array<{
@@ -243,16 +242,16 @@ databaseMethods.sort((a, b) => {
 	/** @typedef {{ name: string, type: string, mark: number, points: number, included: boolean }} ApsSubject */
 	/** @typedef {{ total: number, subjects: ApsSubject[] }} ApsScore */
 
-	const apsForm = getElement<HTMLFormElement>('#aps-form');
-	const originalList = getElement<HTMLDivElement>('[data-subject-list="original"]');
-	const simulationList = getElement<HTMLDivElement>('[data-subject-list="simulated"]');
-	const resultSection = getElement<HTMLElement>('#aps-result');
-	const simulationSection = getElement<HTMLElement>('#simulation-card');
-	const addSubjectButton = getElement<HTMLButtonElement>('#add-subject');
-	const formStatus = getElement<HTMLElement>('#aps-form-status');
-	const categorySelect = getElement<HTMLSelectElement>('#institution-category');
-	const institutionFilter = getElement<HTMLInputElement>('#institution-filter');
-	const institutionSelect = getElement<HTMLSelectElement>('#institution-method');
+	const apsForm = getElement('#aps-form');
+	const originalList = getElement('[data-subject-list="original"]');
+	const simulationList = getElement('[data-subject-list="simulated"]');
+	const resultSection = getElement('#aps-result');
+	const simulationSection = getElement('#simulation-card');
+	const addSubjectButton = getElement('#add-subject');
+	const formStatus = getElement('#aps-form-status');
+	const categorySelect = getElement('#institution-category');
+	const institutionFilter = getElement('#institution-filter');
+	const institutionSelect = getElement('#institution-method');
 	/** @type {typeof apsMethods[number]|null} */
 	let selectedMethod = apsMethods[0] ?? null;
 	/** @type {{ total: number, subjects: Array<{ name: string, type: string, mark: number, points: number, included: boolean }> }|null} */
@@ -405,25 +404,25 @@ databaseMethods.sort((a, b) => {
 		selectedMethod = apsMethods.find((method) => method.id === institutionSelect.value) ?? null;
 		if (!selectedMethod) return;
 
-		getElement<HTMLElement>('.tool-card-heading h2').textContent = selectedMethod.displayedName;
-		getElement<HTMLElement>('#method-description').textContent = selectedMethod.description;
-		const sourceLink = getElement<HTMLAnchorElement>('#method-source');
+		getElement('.tool-card-heading h2').textContent = selectedMethod.displayedName;
+		getElement('#method-description').textContent = selectedMethod.description;
+		const sourceLink = getElement('#method-source');
 		sourceLink.href = selectedMethod.sourceUrl;
 		sourceLink.textContent = `${selectedMethod.shortName} official admission information ↗`;
-		const methodologySource = getElement<HTMLAnchorElement>('#methodology-source');
+		const methodologySource = getElement('#methodology-source');
 		methodologySource.href = selectedMethod.sourceUrl;
 		methodologySource.textContent = `${selectedMethod.shortName} official admission information`;
-		getElement<HTMLElement>('#calculate-button').textContent = `Calculate ${selectedMethod.shortName} APS`;
-		getElement<HTMLElement>('#result-label').textContent = `Your ${selectedMethod.shortName} APS`;
-		getElement<HTMLElement>('#result-count').textContent = `Best ${selectedMethod.countedSubjects} subjects${selectedMethod.includeLifeOrientation ? ' including Life Orientation' : ' excluding Life Orientation'}`;
-		getElement<HTMLElement>('#points-heading').textContent = `${selectedMethod.shortName} points`;
-		getElement<HTMLElement>('#result-disclaimer').textContent = `Indicative calculation only. Check the current course-specific requirements with ${selectedMethod.shortName}.`;
-		getElement<HTMLElement>('#simulation-heading').textContent = `See how changed marks affect this ${selectedMethod.shortName} score`;
-		getElement<HTMLElement>('#original-label').textContent = `Original ${selectedMethod.shortName} APS`;
-		getElement<HTMLElement>('#simulated-label').textContent = `Simulated ${selectedMethod.shortName} APS`;
-		getElement<HTMLElement>('#methodology-kicker').textContent = `Published ${selectedMethod.shortName} bands`;
+		getElement('#calculate-button').textContent = `Calculate ${selectedMethod.shortName} APS`;
+		getElement('#result-label').textContent = `Your ${selectedMethod.shortName} APS`;
+		getElement('#result-count').textContent = `Best ${selectedMethod.countedSubjects} subjects${selectedMethod.includeLifeOrientation ? ' including Life Orientation' : ' excluding Life Orientation'}`;
+		getElement('#points-heading').textContent = `${selectedMethod.shortName} points`;
+		getElement('#result-disclaimer').textContent = `Indicative calculation only. Check the current course-specific requirements with ${selectedMethod.shortName}.`;
+		getElement('#simulation-heading').textContent = `See how changed marks affect this ${selectedMethod.shortName} score`;
+		getElement('#original-label').textContent = `Original ${selectedMethod.shortName} APS`;
+		getElement('#simulated-label').textContent = `Simulated ${selectedMethod.shortName} APS`;
+		getElement('#methodology-kicker').textContent = `Published ${selectedMethod.shortName} bands`;
 
-		const rows = getElement<HTMLTableSectionElement>('#methodology-rows');
+		const rows = getElement('#methodology-rows');
 		rows.replaceChildren();
 		const tableRows = [...selectedMethod.bands]
 			.filter((band) => band.subjectName === null)
@@ -447,7 +446,7 @@ databaseMethods.sort((a, b) => {
 		if (originalScore) {
 			originalScore = calculateDatabaseAps(readSubjects(originalList), selectedMethod);
 			renderResult(originalScore);
-			getElement<HTMLElement>('#original-total').textContent = String(originalScore.total);
+			getElement('#original-total').textContent = String(originalScore.total);
 			simulationRowsReady = false;
 		}
 	};
@@ -476,7 +475,9 @@ databaseMethods.sort((a, b) => {
 		row.dataset.subjectRow = '';
 
 		const nameLabel = document.createElement('label');
-		nameLabel.innerHTML = '<span>Subject</span>';
+		const nameLabelText = document.createElement('span');
+		nameLabelText.textContent = 'Subject';
+		nameLabel.append(nameLabelText);
 		const nameInput = document.createElement('input');
 		nameInput.type = 'text';
 		nameInput.value = subject.name;
@@ -485,7 +486,9 @@ databaseMethods.sort((a, b) => {
 		nameLabel.append(nameInput);
 
 		const typeLabel = document.createElement('label');
-		typeLabel.innerHTML = '<span>Subject type</span>';
+		const typeLabelText = document.createElement('span');
+		typeLabelText.textContent = 'Subject type';
+		typeLabel.append(typeLabelText);
 		const typeSelect = document.createElement('select');
 		typeSelect.dataset.subjectType = '';
 		typeSelect.dataset.currentType = subject.type;
@@ -499,7 +502,9 @@ databaseMethods.sort((a, b) => {
 		typeLabel.append(typeSelect);
 
 		const markLabel = document.createElement('label');
-		markLabel.innerHTML = '<span>Mark (%)</span>';
+		const markLabelText = document.createElement('span');
+		markLabelText.textContent = 'Mark (%)';
+		markLabel.append(markLabelText);
 		const markInput = document.createElement('input');
 		markInput.type = 'number';
 		markInput.min = '0';
@@ -541,17 +546,17 @@ databaseMethods.sort((a, b) => {
 	const updateSimulation = () => {
 		if (!simulationRowsReady || !originalScore || !selectedMethod) return;
 		const simulated = calculateDatabaseAps(readSubjects(simulationList), selectedMethod);
-		getElement<HTMLElement>('#simulated-total').textContent = String(simulated.total);
+		getElement('#simulated-total').textContent = String(simulated.total);
 		const difference = simulated.total - originalScore.total;
-		getElement<HTMLElement>('#aps-difference').textContent = difference > 0 ? `+${difference}` : String(difference);
-		getElement<HTMLElement>('#aps-difference').classList.toggle('positive-result', difference > 0);
+		getElement('#aps-difference').textContent = difference > 0 ? `+${difference}` : String(difference);
+		getElement('#aps-difference').classList.toggle('positive-result', difference > 0);
 
 		const originalSubjects = new Map(originalScore.subjects.map((subject) => [subject.name, subject]));
 		const changes = simulated.subjects
 			.map((subject) => ({ name: subject.name, delta: subject.points - (originalSubjects.get(subject.name)?.points ?? 0) }))
 			.filter((subject) => subject.delta !== 0)
 			.sort((a, b) => b.delta - a.delta);
-		const list = getElement<HTMLUListElement>('#improvement-list');
+		const list = getElement('#improvement-list');
 		list.replaceChildren();
 		if (changes.length === 0) {
 			const item = document.createElement('li');
@@ -568,8 +573,8 @@ databaseMethods.sort((a, b) => {
 
 	/** @param {{total: number, subjects: Array<{name: string, mark: number, points: number, included: boolean}>}} result */
 	const renderResult = (result) => {
-		getElement<HTMLElement>('#aps-total').textContent = String(result.total);
-		const body = getElement<HTMLTableSectionElement>('#aps-result-rows');
+		getElement('#aps-total').textContent = String(result.total);
+		const body = getElement('#aps-result-rows');
 		body.replaceChildren();
 		for (const subject of result.subjects) {
 			const row = document.createElement('tr');
@@ -632,7 +637,7 @@ databaseMethods.sort((a, b) => {
 		refreshRemoveButtons(simulationList);
 		syncSubjectTypeOptions(simulationList);
 		simulationRowsReady = true;
-		getElement<HTMLElement>('#original-total').textContent = String(originalScore.total);
+		getElement('#original-total').textContent = String(originalScore.total);
 		updateSimulation();
 	});
 
@@ -648,7 +653,7 @@ databaseMethods.sort((a, b) => {
 		originalList.append(createSubjectRow(newSubject, next - 1));
 		updateSubjectControls();
 		syncSubjectTypeOptions(originalList);
-		populateInstitutionMethods();
+		populateInstitutionMethods(selectedMethod?.id);
 	});
 
 	simulationList.addEventListener('input', updateSimulation);
@@ -681,7 +686,7 @@ databaseMethods.sort((a, b) => {
 		populateInstitutionMethods();
 	});
 
-	getElement<HTMLButtonElement>('#reset-aps').addEventListener('click', () => {
+	getElement('#reset-aps').addEventListener('click', () => {
 		setTimeout(() => {
 			originalList.replaceChildren(...initialSubjects.map(createSubjectRow));
 			simulationList.replaceChildren();
@@ -699,19 +704,19 @@ databaseMethods.sort((a, b) => {
 	updateSubjectControls();
 	syncSubjectTypeOptions(originalList);
 
-	getElement<HTMLButtonElement>('#start-simulation').addEventListener('click', () => {
+	getElement('#start-simulation').addEventListener('click', () => {
 		simulationSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	});
 
-	getElement<HTMLButtonElement>('#print-aps').addEventListener('click', () => window.print());
-	getElement<HTMLButtonElement>('#share-aps').addEventListener('click', async () => {
+	getElement('#print-aps').addEventListener('click', () => window.print());
+	getElement('#share-aps').addEventListener('click', async () => {
 		if (!selectedMethod || !originalScore) return;
 		const text = `My ${selectedMethod.shortName} APS is ${originalScore.total}. This is an indicative score, not an admission decision.`;
 		if (navigator.share) {
 			await navigator.share({ title: `My ${selectedMethod.shortName} APS`, text });
 		} else if (navigator.clipboard) {
 			await navigator.clipboard.writeText(text);
-			getElement<HTMLElement>('#share-aps').textContent = 'Copied result';
+			getElement('#share-aps').textContent = 'Copied result';
 		} else {
 			window.prompt('Copy your result:', text);
 		}

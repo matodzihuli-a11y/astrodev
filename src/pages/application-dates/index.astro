@@ -13,6 +13,17 @@ const applicationResult = supabase
 	: { data: [], error: new Error('Supabase is not configured') };
 const applicationDates = applicationResult.data ?? [];
 const error = applicationResult.error;
+
+const formatDateParts = (dateValue: string | null) => {
+	if (!dateValue) return null;
+	const date = new Date(`${dateValue}T00:00:00`);
+	if (Number.isNaN(date.getTime())) return null;
+	return {
+		year: date.toLocaleDateString('en-ZA', { year: 'numeric' }),
+		day: date.toLocaleDateString('en-ZA', { day: '2-digit' }),
+		month: date.toLocaleDateString('en-ZA', { month: 'short' }).toUpperCase(),
+	};
+};
 ---
 
 <Layout title="Application Dates" description="See verified study application dates and official links for South African institutions.">
@@ -25,7 +36,12 @@ const error = applicationResult.error;
 
 		{applicationDates.map((application) => (
 		<div class="calendar-highlight">
-			<div class="calendar-date"><span>2026</span><strong>31</strong><span>OCT</span></div>
+			{(() => {
+				const date = formatDateParts(application.closes ?? application.opens);
+				return date
+					? <div class="calendar-date"><span>{date.year}</span><strong>{date.day}</strong><span>{date.month}</span></div>
+					: <div class="calendar-date"><span>DATE</span><strong>--</strong><span>TBC</span></div>;
+			})()}
 			<div>
 				<span class="status-badge status-closed">{application.status === 'open' ? 'Open' : application.status === 'closed' ? 'Closed at last verification' : 'Status unknown'}</span>
 				<h2>{application.name}{application.academic_year ? ` for the ${application.academic_year} academic year` : ''}</h2>

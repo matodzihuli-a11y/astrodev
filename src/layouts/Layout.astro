@@ -113,11 +113,11 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 		</footer>
 
 		<script>
-			const themeToggle = document.querySelector<HTMLButtonElement>('.theme-toggle');
-			const themeLabel = document.querySelector<HTMLElement>('[data-theme-label]');
-			const menuToggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
-			const mainNavigation = document.querySelector<HTMLElement>('#main-navigation');
-			const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+			const themeToggle = document.querySelector('.theme-toggle');
+			const themeLabel = document.querySelector('[data-theme-label]');
+			const menuToggle = document.querySelector('.menu-toggle');
+			const mainNavigation = document.querySelector('#main-navigation');
+			const themeColor = document.querySelector('meta[name="theme-color"]');
 
 			if (!themeToggle || !themeLabel || !menuToggle || !mainNavigation || !themeColor) {
 				throw new Error('Required layout controls are missing.');

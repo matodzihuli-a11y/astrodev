@@ -7,6 +7,7 @@
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "check": "astro check",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
@@ -15,9 +16,13 @@
   "dependencies": {
     "@astrojs/netlify": "^8.2.15",
     "@supabase/supabase-js": "^2.89.0",
-    "astro": "^7.4.14"
+    "astro": "^7.5.1"
   },
   "description": "```sh npm create astro@latest -- --template basics ```",
   "main": "index.js",
-  "keywords": []
+  "keywords": [],
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  }
 }

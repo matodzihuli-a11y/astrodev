@@ -37,10 +37,22 @@ export const prerender = true;
 		try {
 			const parsed = JSON.parse(raw);
 			if (!Array.isArray(parsed)) return [];
-			return parsed.slice(0, 3);
+			return parsed
+				.filter((item) => item && typeof item === 'object')
+				.slice(0, 3);
 		} catch {
 			localStorage.removeItem(KEY);
 			return [];
+		}
+	};
+
+	const getSafeSourceUrl = (value) => {
+		if (typeof value !== 'string') return null;
+		try {
+			const url = new URL(value);
+			return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+		} catch {
+			return null;
 		}
 	};
 
@@ -78,9 +90,10 @@ export const prerender = true;
 			}
 			const actions = document.createElement('div');
 			actions.className = 'card-actions';
-			if (item.url) {
+			const safeUrl = getSafeSourceUrl(item.url);
+			if (safeUrl) {
 				const sourceLink = document.createElement('a');
-				sourceLink.href = item.url;
+				sourceLink.href = safeUrl;
 				sourceLink.target = '_blank';
 				sourceLink.rel = 'noreferrer';
 				sourceLink.textContent = 'Open saved source ↗';

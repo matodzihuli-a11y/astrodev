@@ -1,4 +1,4 @@
-const CACHE_NAME = 'edugrind-shell-v1';
+const CACHE_NAME = 'edugrind-shell-v2';
 const PAGE_ROUTES = [
 	'/',
 	'/aps-calculator/',
@@ -24,11 +24,13 @@ const APP_ROUTES = [
 self.addEventListener('install', (event) => {
 	event.waitUntil(
 		caches.open(CACHE_NAME).then(async (cache) => {
-			await cache.addAll(APP_ROUTES);
+			await Promise.allSettled(APP_ROUTES.map((route) =>
+				cache.add(route).catch(() => undefined),
+			));
 			const assets = new Set();
 			for (const route of PAGE_ROUTES) {
 				const response = await cache.match(new URL(route, self.location.origin));
-				if (!response) throw new Error(`Could not read the precached route: ${route}`);
+				if (!response) continue;
 				const html = await response.text();
 				for (const match of html.matchAll(/(?:href|src)=["']([^"']+)["']/g)) {
 					const url = new URL(match[1], self.location.origin);
@@ -37,7 +39,9 @@ self.addEventListener('install', (event) => {
 					}
 				}
 			}
-			await cache.addAll([...assets]);
+			await Promise.allSettled([...assets].map((asset) =>
+				cache.add(asset).catch(() => undefined),
+			));
 		})
 			.then(() => self.skipWaiting()),
 	);

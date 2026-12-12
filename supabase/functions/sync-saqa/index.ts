@@ -82,7 +82,7 @@ Deno.serve(async (request) => {
         if (!saqaId || !name) continue;
         seenIds.add(saqaId);
         pageCount += 1;
-        await supabase.from('qualifications').upsert({
+        const upsertResult = await supabase.from('qualifications').upsert({
           saqa_id: saqaId,
           name,
           saqa_url: `${base}/showQualification.php?id=${saqaId}`,
@@ -91,6 +91,7 @@ Deno.serve(async (request) => {
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, { onConflict: 'saqa_id' });
+        if (upsertResult.error) throw new Error(upsertResult.error.message);
       }
 
       if (!pageCount) break;
@@ -106,10 +107,11 @@ Deno.serve(async (request) => {
     if (activeRows.error) throw new Error(activeRows.error.message);
     const staleData = (activeRows.data ?? []).filter((row) => row.saqa_id && !seenIds.has(row.saqa_id));
     if (staleData.length) {
-      await supabase
+      const staleUpdate = await supabase
         .from('qualifications')
         .update({ is_active: false, saqa_status: 'inactive', updated_at: new Date().toISOString() })
         .in('id', staleData.map((row) => row.id));
+      if (staleUpdate.error) throw new Error(staleUpdate.error.message);
     }
 
     await supabase
