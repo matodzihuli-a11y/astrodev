@@ -1,10 +1,13 @@
 {
   "extends": "astro/tsconfigs/base",
   "compilerOptions": {
-  	"allowJs": true,
-  	"checkJs": false,
-  	"strict": false,
-  	"strictNullChecks": false,
-  	"noImplicitAny": false
-  }
+    "allowJs": true,
+    "checkJs": false,
+    "strict": false,
+    "strictNullChecks": false,
+    "noImplicitAny": false
+  },
+  "include": [
+    "./.cloudflare/types/index.d.ts"
+  ]
 }

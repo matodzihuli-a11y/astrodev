@@ -1,0 +1,14 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "astrodev",
+	"main": "./.cloudflare/output/v1/workers/default/bundle/entry.mjs",
+	"compatibility_date": "2026-12-12",
+	"compatibility_flags": ["global_fetch_strictly_public"],
+	"assets": {
+		"binding": "ASSETS",
+		"directory": "./.cloudflare/output/v1/workers/default/assets"
+	},
+	"observability": {
+		"enabled": true
+	}
+}

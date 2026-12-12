@@ -23,5 +23,10 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 
-# Local Netlify folder
-.netlify
+.wrangler/
+worker-configuration.d.ts
+
+.dev.vars*
+!.dev.vars.example
+!.env.example
+.cloudflare/
