@@ -2,6 +2,8 @@
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
 
+export const prerender = false;
+
 const subjects = [
 	{ name: 'English', type: 'english' },
 	{ name: 'Mathematics', type: 'mathematics' },

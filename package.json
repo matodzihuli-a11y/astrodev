@@ -13,8 +13,9 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.4.14",
-    "@supabase/supabase-js": "^2.89.0"
+    "@astrojs/netlify": "^8.2.15",
+    "@supabase/supabase-js": "^2.89.0",
+    "astro": "^7.4.14"
   },
   "description": "```sh npm create astro@latest -- --template basics ```",
   "main": "index.js",

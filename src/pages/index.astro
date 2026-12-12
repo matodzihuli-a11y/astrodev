@@ -4,6 +4,8 @@ import Layout from '../layouts/Layout.astro';
 import { supabase } from '../lib/supabase';
 import heroImage from '../assets/pexels-yankrukov-8199762.webp';
 
+export const prerender = true;
+
 const featuredResult = supabase
 	? await supabase
 		.from('institutions')

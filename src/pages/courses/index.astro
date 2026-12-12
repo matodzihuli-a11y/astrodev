@@ -2,6 +2,8 @@
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
 
+export const prerender = false;
+
 const institutionResult = supabase
 	? await supabase
 		.from('institutions')
