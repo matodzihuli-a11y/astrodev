@@ -60,7 +60,7 @@ const provinces = [...new Set(universities.map((institution) => institution.prov
 						<span class="card-region">{institution.province}</span>
 					</div>
 					<h2>{institution.name}{institution.abbreviation && ` (${institution.abbreviation})`}</h2>
-					<p class="card-location">South African {institution.ownership_type ? `${institution.ownership_type.toLowerCase()} university` : 'university'}</p>
+					<p class="card-location">{institution.ownership_type ?? 'Ownership not specified'}</p>
 					<div class="card-bottom">
 						<a href={institution.website || institution.source_url} target="_blank" rel="noreferrer">Official website ↗</a>
 						<button class="icon-action" type="button" data-compare-institution data-id={institution.id} data-name={institution.name} data-province={institution.province} data-url={institution.website || institution.source_url} aria-label={`Add ${institution.name} to compare`}>+</button>
