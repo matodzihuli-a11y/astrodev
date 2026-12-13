@@ -2652,3 +2652,27 @@ h3 {
 		box-shadow: none;
 	}
 }
+.course-card-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.course-card-heading button {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+    .course-card-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .course-card-heading button {
+        margin-left: 0;
+        align-self: flex-end;
+    }
+}

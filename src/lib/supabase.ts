@@ -1,14 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.PUBLIC_SUPABASE_URL;
-const key = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export function createSupabaseClient(url: string | undefined, key: string | undefined) {
+	if (!url || !key) return null;
 
-export const supabase = url && key
-	? createClient(url, key, {
+	return createClient(url, key, {
 		auth: {
 			persistSession: true,
 			autoRefreshToken: true,
 			detectSessionInUrl: true,
 		},
-	})
-	: null;
+	});
+}
+
+export const supabase = createSupabaseClient(
+	import.meta.env.PUBLIC_SUPABASE_URL,
+	import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);

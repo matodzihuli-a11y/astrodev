@@ -1,9 +1,14 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { supabase } from '../../lib/supabase';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../lib/supabase';
 
-export const prerender = true;
+export const prerender = false;
 
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
 const applicationResult = supabase
 	? await supabase
 		.from('application_dates')

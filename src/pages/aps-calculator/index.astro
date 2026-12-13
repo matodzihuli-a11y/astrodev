@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { supabase } from '../../lib/supabase';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../lib/supabase';
 
 export const prerender = false;
 
@@ -21,6 +22,10 @@ const subjectTypes = [
 	{ value: 'other', label: 'Other subject' },
 ];
 
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
 const institutionResult = supabase
 	? await supabase.from('institutions').select('id,name,website,source_url,institution_type,abbreviation').in('institution_type', ['university', 'tvet_college']).eq('status', 'active')
 	: { data: [] };
@@ -95,16 +100,6 @@ databaseMethods.sort((a, b) => {
 			<h1>Calculate your APS</h1>
 			<p class="section-description">Choose an institution to apply its published scoring summary before adding marks.</p>
 		</header>
-
-		<div class="notice notice-info">
-			<strong>APS is institution-specific.</strong>
-			<span>Course rules, designated subjects, mandatory subjects, and minimum APS values can differ. Meeting a minimum never guarantees admission.</span>
-		</div>
-
-		<div class="notice notice-warning">
-			<strong>Past-publication disclaimer</strong>
-			<span>APS scores and methods can change. This calculator uses methods and published information available in previously published pages and past admissions data; it does not claim to provide current 2027 or later rules. Always verify the latest prospectus and course entry requirements with the institution.</span>
-		</div>
 
 		<div class="tool-card">
 			<div class="tool-card-heading">
@@ -207,6 +202,16 @@ databaseMethods.sort((a, b) => {
 			</div>
 			<p class="source-note">Source: <a id="methodology-source" href="https://www.wits.ac.za/undergraduate/entry-requirements/" target="_blank" rel="noreferrer">Institution official admission information</a>. Faculty-specific subjects and course rules still apply.</p>
 		</section>
+		<div class="notice notice-info">
+			<strong>APS is institution-specific.</strong>
+			<span>Course rules, designated subjects, mandatory subjects, and minimum APS values can differ. Meeting a minimum never guarantees admission.</span>
+		</div>
+
+		<div class="notice notice-warning">
+			<strong>Past-publication disclaimer</strong>
+			<span>APS scores and methods can change. This calculator uses methods and published information available in previously published pages and past admissions data; it does not claim to provide current 2027 or later rules. Always verify the latest prospectus and course entry requirements with the institution.</span>
+		</div>
+
 	</section>
 </Layout>
 

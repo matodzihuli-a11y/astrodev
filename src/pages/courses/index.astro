@@ -1,9 +1,14 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { supabase } from '../../lib/supabase';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../lib/supabase';
 
 export const prerender = false;
 
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
 const institutionResult = supabase
 	? await supabase
 		.from('institutions')
@@ -60,7 +65,20 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 
 		<div class="tool-layout">
 			<section class="tool-card" aria-labelledby="add-course-title">
-				<div class="tool-card-heading"><div><p class="section-kicker">Save on this device</p><h2 id="add-course-title">Add a course you are researching</h2></div></div>
+				<div class="tool-card-heading course-card-heading">
+    <div>
+        <p class="section-kicker">Save on this device</p>
+        <h2 id="add-course-title">Add a course you are researching</h2>
+    </div>
+
+    <button
+        class="button button-outline"
+        type="button"
+        id="clear-course-form"
+    >
+        Clear All Fields
+    </button>
+</div>
 				<form id="course-form" class="form-grid">
 					<label class="form-field form-field-wide">
 						<span>Qualification name</span>
@@ -514,6 +532,51 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 		status.textContent = comparison.reason;
 	});
 
-	search.addEventListener('input', renderCourses);
-	loadShortlist();
+	// CLEAR ALL FIELDS BUTTON
+const clearButton = document.getElementById('clear-course-form');
+
+clearButton?.addEventListener('click', (event) => {
+    event.preventDefault();
+
+    // Cancel any pending qualification search
+    clearTimeout(qualificationSearchTimer);
+
+    // Explicitly clear every input, select and textarea in the form
+    courseForm.querySelectorAll('input, select, textarea').forEach((field) => {
+        if (field.tagName === 'SELECT') {
+            field.selectedIndex = 0;
+        } else {
+            field.value = '';
+        }
+    });
+
+    // Clear the selected qualification and its automatically populated details
+    selectQualification(null);
+
+    // Clear qualification search suggestions
+    updateQualificationOptions([]);
+
+    // Explicitly clear qualification fields
+    qualificationSelect.value = '';
+    qualificationIdInput.value = '';
+    qualificationType.value = '';
+    minimumAps.value = '';
+    duration.value = '';
+    fieldOfStudy.value = '';
+
+    // Clear the shortlist search field
+    search.value = '';
+
+    // Clear previous messages
+    status.textContent = '';
+
+    // Refresh the shortlist display without deleting saved courses
+    renderCourses();
+});
+
+// Keep shortlist search working
+search.addEventListener('input', renderCourses);
+
+// Load existing saved courses
+loadShortlist();
 </script>
