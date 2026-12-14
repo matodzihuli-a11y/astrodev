@@ -18,6 +18,9 @@ export default defineConfig({
 		},
 		env: {
 			ASSETS: bindings.assets(),
+			SESSION: bindings.kv({
+				id: "e517f39f9ed443a5903b1a71cb17fe1b",
+			}),
 		},
 	},
 });
