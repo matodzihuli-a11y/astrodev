@@ -9,7 +9,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "check": "cross-env NAPI_RS_FORCE_WASI=true astro check",
     "dev": "cross-env NAPI_RS_FORCE_WASI=true astro dev",
-    "build": "cross-env NAPI_RS_FORCE_WASI=true astro build",
+    "build": "astro build",
     "preview": "cross-env NAPI_RS_FORCE_WASI=true astro preview",
     "astro": "cross-env NAPI_RS_FORCE_WASI=true astro",
     "generate-types": "cf workers types",
@@ -27,7 +27,6 @@
   "keywords": [],
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/compiler-binding-wasm32-wasi": "^0.6.0",
     "@cloudflare/vite-plugin": "^2.0.0",
     "cf": "^1.1.0",
     "cross-env": "^10.1.0",
