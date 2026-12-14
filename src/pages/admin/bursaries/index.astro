@@ -18,6 +18,15 @@ export const prerender = false;
         </header>
 
         <p id="admin-message" role="status" aria-live="polite">Checking administrator access...</p>
+        <label class="form-field" style="max-width: 240px;">
+            <span>Review status</span>
+            <select id="review-status-filter">
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="all">All</option>
+            </select>
+        </label>
         <div id="bursary-admin-content" hidden>
             <div class="form-card">
                 <div id="bursary-list"></div>
@@ -32,8 +41,10 @@ export const prerender = false;
     const message = document.querySelector<HTMLElement>('#admin-message');
     const content = document.querySelector<HTMLElement>('#bursary-admin-content');
     const list = document.querySelector<HTMLElement>('#bursary-list');
+    const statusFilter =
+        document.querySelector<HTMLSelectElement>('#review-status-filter');
 
-    if (!message || !content || !list) {
+    if (!message || !content || !list || !statusFilter) {
         throw new Error('Administrator page elements are missing.');
     }
 
@@ -58,37 +69,47 @@ export const prerender = false;
                 return;
             }
 
-            const { data, error } = await supabase
-                .from('bursaries')
-                .select('*')
-                .eq('review_status', 'pending')
-                .order('discovered_at', { ascending: false });
+            const loadBursaries = async () => {
+                let query = supabase
+                    .from('bursaries')
+                    .select('*')
+                    .order('discovered_at', { ascending: false });
 
-            if (error) throw error;
+                if (statusFilter.value !== 'all') {
+                    query = query.eq('review_status', statusFilter.value);
+                }
 
-            content.hidden = false;
-            message.textContent =
-                data?.length === 1
-                    ? '1 bursary awaiting review.'
-                    : `${data?.length ?? 0} bursaries awaiting review.`;
+                const { data, error } = await query;
 
-            if (!data || data.length === 0) {
-                list.innerHTML =
-                    '<p class="empty-state">No bursaries are awaiting review.</p>';
-                return;
-            }
+                if (error) throw error;
 
-            list.innerHTML = data.map((bursary) => {
+                content.hidden = false;
+                message.textContent =
+                    data?.length === 1
+                        ? '1 bursary found.'
+                        : `${data?.length ?? 0} bursaries found.`;
+
+                if (!data || data.length === 0) {
+                    list.innerHTML =
+                        '<p class="empty-state">No bursaries match this status.</p>';
+                    return;
+                }
+
+                list.innerHTML = data.map((bursary) => {
                 const title = escapeHtml(bursary.title || 'Untitled bursary');
                 const provider =
                     escapeHtml(bursary.provider || 'To be verified');
                 const sourceUrl = validHttpUrl(bursary.source_url);
                 const applicationUrl = validHttpUrl(bursary.application_url);
+                const status = escapeHtml(bursary.review_status || 'pending');
+                const isActive = bursary.is_active !== false;
 
                 return `
                     <article class="funding-card">
                         <p class="section-kicker">${provider}</p>
                         <h2>${title}</h2>
+                        <p><strong>Status:</strong> ${status}</p>
+                        <p><strong>Active:</strong> ${isActive ? 'Yes' : 'No'}</p>
                         <dl class="funding-details">
                             <div>
                                 <dt>Closing date</dt>
@@ -100,9 +121,68 @@ export const prerender = false;
                             </div>
                         </dl>
                         ${applicationUrl ? `<a class="button button-primary" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">Application page</a>` : ''}
+                        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
+                            ${bursary.review_status !== 'approved'
+                                ? `<button class="button button-primary" type="button" data-bursary-action="approved" data-bursary-id="${escapeHtml(bursary.id)}">Approve</button>`
+                                : ''}
+                            ${bursary.review_status !== 'rejected'
+                                ? `<button class="button" type="button" data-bursary-action="rejected" data-bursary-id="${escapeHtml(bursary.id)}">Reject</button>`
+                                : ''}
+                            ${isActive
+                                ? `<button class="button" type="button" data-bursary-action="deactivate" data-bursary-id="${escapeHtml(bursary.id)}">Deactivate</button>`
+                                : ''}
+                        </div>
                     </article>
                 `;
-            }).join('');
+                }).join('');
+
+                list.querySelectorAll<HTMLButtonElement>('[data-bursary-action]').forEach((button) => {
+                    button.addEventListener('click', async () => {
+                        const id = button.dataset.bursaryId;
+                        const action = button.dataset.bursaryAction;
+                        if (!id || !action) return;
+
+                        button.disabled = true;
+                        message.textContent = 'Updating bursary...';
+
+                        const update =
+                            action === 'deactivate'
+                                ? { is_active: false }
+                                : action === 'approved'
+                                    ? { review_status: 'approved', is_active: true }
+                                    : { review_status: 'rejected' };
+
+                        const { error: updateError } = await supabase
+                            .from('bursaries')
+                            .update(update)
+                            .eq('id', id);
+
+                        if (updateError) {
+                            message.textContent =
+                                `Could not update bursary: ${updateError.message}`;
+                            button.disabled = false;
+                            return;
+                        }
+
+                        message.textContent =
+                            action === 'deactivate'
+                                ? 'Bursary deactivated.'
+                                : `Bursary ${action}.`;
+                        await loadBursaries();
+                    });
+                });
+            };
+
+            statusFilter.addEventListener('change', () => {
+                loadBursaries().catch((error) => {
+                    message.textContent =
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to load bursaries.';
+                });
+            });
+
+            await loadBursaries();
         };
 
         initialise().catch((error) => {
