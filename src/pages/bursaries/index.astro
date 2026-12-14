@@ -51,11 +51,6 @@ const qualificationLevels = [...qualificationSet].sort((a, b) => a.localeCompare
 			<h1>Find study funding</h1>
 			<p class="section-description">Search official funding sources and check every eligibility rule and closing date with the provider before applying.</p>
 		</header>
-		<div class="notice notice-warning">
-			<strong>Dates change every application cycle.</strong>
-			<span>Only one official opportunity is currently verified in this MVP. We do not infer funding coverage or eligibility where the provider has not confirmed it.</span>
-		</div>
-		{error && <p class="notice notice-warning">Funding data could not be loaded from Supabase. Please try again later.</p>}
 		<div class="funding-controls">
 			<label class="form-field funding-search">
 				<span>Search funding opportunities</span>
@@ -149,7 +144,6 @@ const qualificationLevels = [...qualificationSet].sort((a, b) => a.localeCompare
 			})}
 		</div>
 		<p class="empty-state" id="funding-empty" hidden>No listed opportunity matches that search. Check the official funding provider's site for current listings.</p>
-		<p class="source-note">Funding dates are copied from the <a href="https://www.nsfas.org.za/content/how-to-apply.html" target="_blank" rel="noreferrer">official NSFAS application page</a>. Historical dates are not shown as open applications.</p>
 	</section>
 </Layout>
 

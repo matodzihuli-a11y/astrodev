@@ -31,16 +31,6 @@ const provinces = [...new Set(colleges.map((college) => college.province).filter
 			<p class="section-description">Technical and Vocational Education and Training offers practical study routes across many fields. This directory is being built from current official college records.</p>
 		</header>
 
-		<div class="tvet-feature-card">
-			<div class="tvet-feature-mark" aria-hidden="true">TVET</div>
-			<div>
-				<p class="section-kicker">Verified catalogue in progress</p>
-				<h2>We are checking college names, campus details, and programme links.</h2>
-				<p>We have not published an incomplete or unverified list as an official directory. For current public-college information, start with the Department of Higher Education and Training.</p>
-				<a class="button button-primary" href="https://www.dhet.gov.za/SitePages/TVETColleges.aspx" target="_blank" rel="noreferrer">Visit the DHET TVET page ↗</a>
-			</div>
-		</div>
-
 		<div class="tool-grid">
 			<article class="tool-card">
 				<p class="section-kicker">Before you apply</p>
@@ -68,7 +58,7 @@ const provinces = [...new Set(colleges.map((college) => college.province).filter
 					</article>
 				))}
 			</div>
-			<p class="source-note">College records are loaded from Supabase. Confirm campus, programme, accreditation, application, and fee details on official sources.</p>
+			<p class="source-note">College records are correct at the time of loading. Confirm campus, programme, accreditation, application, and fee details on official sources.</p>
 	</section>
 </Layout>
 
