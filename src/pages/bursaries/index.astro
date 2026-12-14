@@ -17,7 +17,31 @@ const fundingResult = supabase
 		.order('application_closes', { ascending: false })
 	: { data: [], error: new Error('Supabase is not configured') };
 const fundingOpportunities = fundingResult.data ?? [];
-const error = fundingResult.error;
+const bursaryResult = supabase
+	? await supabase
+		.from('bursaries')
+		.select('*')
+		.eq('is_active', true)
+		.eq('review_status', 'approved')
+		.order('closing_date', { ascending: true })
+	: { data: [], error: new Error('Supabase is not configured') };
+const bursaries = bursaryResult.data ?? [];
+const error = fundingResult.error || bursaryResult.error;
+
+const fieldSet = new Set<string>();
+const qualificationSet = new Set<string>();
+
+for (const bursary of bursaries) {
+	for (const value of bursary.field_of_study ?? []) {
+		if (typeof value === 'string' && value.trim()) fieldSet.add(value.trim());
+	}
+	for (const value of bursary.qualification_levels ?? []) {
+		if (typeof value === 'string' && value.trim()) qualificationSet.add(value.trim());
+	}
+}
+
+const fieldsOfStudy = [...fieldSet].sort((a, b) => a.localeCompare(b));
+const qualificationLevels = [...qualificationSet].sort((a, b) => a.localeCompare(b));
 ---
 
 <Layout title="Bursaries and Funding" description="Browse verified official study-funding sources and confirm eligibility and dates with the provider.">
@@ -32,10 +56,43 @@ const error = fundingResult.error;
 			<span>Only one official opportunity is currently verified in this MVP. We do not infer funding coverage or eligibility where the provider has not confirmed it.</span>
 		</div>
 		{error && <p class="notice notice-warning">Funding data could not be loaded from Supabase. Please try again later.</p>}
-		<label class="form-field funding-search"><span>Search funding opportunities</span><input id="funding-search" type="search" placeholder="Search by name or provider" /></label>
+		<div class="funding-controls">
+			<label class="form-field funding-search">
+				<span>Search funding opportunities</span>
+				<input id="funding-search" type="search" placeholder="Search by name or provider" />
+			</label>
+			<label class="form-field">
+				<span>Field of study</span>
+				<select id="field-of-study-filter">
+					<option value="">All fields</option>
+					{fieldsOfStudy.map((field) => <option value={field}>{field}</option>)}
+				</select>
+			</label>
+			<label class="form-field">
+				<span>Qualification level</span>
+				<select id="qualification-filter">
+					<option value="">All levels</option>
+					{qualificationLevels.map((level) => <option value={level}>{level}</option>)}
+				</select>
+			</label>
+			<label class="form-field">
+				<span>Sort by closing date</span>
+				<select id="closing-date-sort">
+					<option value="soonest">Soonest first</option>
+					<option value="latest">Latest first</option>
+				</select>
+			</label>
+		</div>
 		<div class="funding-grid" id="funding-grid">
 			{fundingOpportunities.map((opportunity) => (
-				<article class="funding-card" data-funding-card data-search={`${opportunity.name} ${opportunity.provider}`.toLocaleLowerCase()}>
+				<article
+					class="funding-card"
+					data-funding-card
+					data-search={`${opportunity.name} ${opportunity.provider}`.toLocaleLowerCase()}
+					data-closing-date={opportunity.application_closes || ''}
+					data-qualifications={`${opportunity.qualification_levels || ''}`.toLocaleLowerCase()}
+					data-fields=""
+				>
 					<div class="card-topline"><span class="card-monogram">R</span><span class={`status-badge ${opportunity.status === 'open' ? 'status-verified' : 'status-closed'}`}>{opportunity.status === 'open' ? 'Open' : opportunity.status === 'closed' ? 'Closed at last verification' : 'Status unknown'}</span></div>
 					<p class="section-kicker">{opportunity.provider}</p>
 					<h2>{opportunity.name}</h2>
@@ -48,6 +105,48 @@ const error = fundingResult.error;
 					{opportunity.application_url && <a class="text-link inline-link" href={opportunity.application_url} target="_blank" rel="noreferrer">Official application portal ↗</a>}
 				</article>
 			))}
+			{bursaries.map((bursary) => {
+				const fields = Array.isArray(bursary.field_of_study)
+					? bursary.field_of_study
+					: [];
+				const qualifications = Array.isArray(bursary.qualification_levels)
+					? bursary.qualification_levels
+					: [];
+
+				return (
+					<article
+						class="funding-card"
+						data-funding-card
+						data-search={`${bursary.title} ${bursary.provider}`.toLocaleLowerCase()}
+						data-fields={fields.join('|').toLocaleLowerCase()}
+						data-qualifications={qualifications.join('|').toLocaleLowerCase()}
+						data-closing-date={bursary.closing_date || ''}
+					>
+						<div class="card-topline">
+							<span class="card-monogram">R</span>
+							<span class="status-badge status-verified">Active</span>
+						</div>
+						<p class="section-kicker">{bursary.provider || 'To be verified'}</p>
+						<h2>{bursary.title}</h2>
+						<dl class="funding-details">
+							<div>
+								<dt>Closing date</dt>
+								<dd>{bursary.closing_date ? <time datetime={bursary.closing_date}>{bursary.closing_date}</time> : 'Not listed'}</dd>
+							</div>
+							<div>
+								<dt>Field of study</dt>
+								<dd>{fields.length ? fields.join(', ') : 'Confirm with provider'}</dd>
+							</div>
+							<div>
+								<dt>Qualification levels</dt>
+								<dd>{qualifications.length ? qualifications.join(', ') : 'Confirm with provider'}</dd>
+							</div>
+						</dl>
+						{bursary.source_url && <a class="button button-primary" href={bursary.source_url} target="_blank" rel="noreferrer">Check official information ↗</a>}
+						{bursary.application_url && <a class="text-link inline-link" href={bursary.application_url} target="_blank" rel="noreferrer">Official application portal ↗</a>}
+					</article>
+				);
+			})}
 		</div>
 		<p class="empty-state" id="funding-empty" hidden>No listed opportunity matches that search. Check the official funding provider's site for current listings.</p>
 		<p class="source-note">Funding dates are copied from the <a href="https://www.nsfas.org.za/content/how-to-apply.html" target="_blank" rel="noreferrer">official NSFAS application page</a>. Historical dates are not shown as open applications.</p>
@@ -56,16 +155,65 @@ const error = fundingResult.error;
 
 <script>
 	const search = document.querySelector('#funding-search');
+	const fieldFilter = document.querySelector('#field-of-study-filter');
+	const qualificationFilter = document.querySelector('#qualification-filter');
+	const closingDateSort = document.querySelector('#closing-date-sort');
 	const cards = Array.from(document.querySelectorAll('[data-funding-card]'));
 	const empty = document.querySelector('#funding-empty');
-	search.addEventListener('input', () => {
+	const grid = document.querySelector('#funding-grid');
+
+	if (!search || !fieldFilter || !qualificationFilter || !closingDateSort || !empty || !grid) {
+		throw new Error('Funding filters are missing.');
+	}
+
+	const applyFilters = () => {
 		const query = search.value.trim().toLocaleLowerCase();
+		const field = fieldFilter.value.trim().toLocaleLowerCase();
+		const qualification = qualificationFilter.value.trim().toLocaleLowerCase();
 		let visible = 0;
+
 		for (const card of cards) {
-			const matches = card.dataset.search.includes(query);
+			const matchesSearch = card.dataset.search?.includes(query) ?? false;
+			const matchesField =
+				!field ||
+				card.dataset.fields?.split('|').includes(field);
+			const matchesQualification =
+				!qualification ||
+				card.dataset.qualifications?.split('|').some((value) =>
+					value.includes(qualification)
+				);
+			const matches = matchesSearch && matchesField && matchesQualification;
 			card.hidden = !matches;
 			if (matches) visible += 1;
 		}
+
+		const sorted = [...cards].sort((a, b) => {
+			const aDate = a.dataset.closingDate;
+			const bDate = b.dataset.closingDate;
+			const aTime = aDate ? Date.parse(`${aDate}T00:00:00Z`) : NaN;
+			const bTime = bDate ? Date.parse(`${bDate}T00:00:00Z`) : NaN;
+
+			if (Number.isNaN(aTime) && Number.isNaN(bTime)) return 0;
+			if (Number.isNaN(aTime)) return 1;
+			if (Number.isNaN(bTime)) return -1;
+
+			return closingDateSort.value === 'latest'
+				? bTime - aTime
+				: aTime - bTime;
+		});
+
+		for (const card of sorted) grid.appendChild(card);
 		empty.hidden = visible > 0;
-	});
+	};
+
+	search.addEventListener('input', applyFilters);
+	fieldFilter.addEventListener('change', applyFilters);
+	qualificationFilter.addEventListener('change', applyFilters);
+	closingDateSort.addEventListener('change', applyFilters);
+
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href*="erecruit.co"]')) {
+		link.href = 'https://www.exxaro.com/careers/';
+	}
+
+	applyFilters();
 </script>

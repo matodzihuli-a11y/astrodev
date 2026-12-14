@@ -1,0 +1,145 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+
+export const prerender = false;
+---
+
+<Layout
+    title="Bursary Administration"
+    description="Review discovered bursaries."
+>
+    <section class="tool-page page-width">
+        <header class="tool-page-header">
+            <p class="section-kicker">EduGrind Administration</p>
+            <h1>Bursary review</h1>
+            <p class="section-description">
+                Review bursaries discovered by the background worker.
+            </p>
+        </header>
+
+        <p id="admin-message" role="status" aria-live="polite">Checking administrator access...</p>
+        <div id="bursary-admin-content" hidden>
+            <div class="form-card">
+                <div id="bursary-list"></div>
+            </div>
+        </div>
+    </section>
+</Layout>
+
+<script>
+    import { supabase } from '../../../lib/supabase';
+
+    const message = document.querySelector<HTMLElement>('#admin-message');
+    const content = document.querySelector<HTMLElement>('#bursary-admin-content');
+    const list = document.querySelector<HTMLElement>('#bursary-list');
+
+    if (!message || !content || !list) {
+        throw new Error('Administrator page elements are missing.');
+    }
+
+    if (!supabase) {
+        message.textContent = 'Supabase is not configured.';
+    } else {
+        const initialise = async () => {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError || !sessionData.session) {
+                window.location.replace('/admin/login/');
+                return;
+            }
+
+            const { data: isAdmin, error: adminError } =
+                await supabase.rpc('is_app_admin');
+
+            if (adminError || isAdmin !== true) {
+                await supabase.auth.signOut();
+                window.location.replace('/admin/login/');
+                return;
+            }
+
+            const { data, error } = await supabase
+                .from('bursaries')
+                .select('*')
+                .eq('review_status', 'pending')
+                .order('discovered_at', { ascending: false });
+
+            if (error) throw error;
+
+            content.hidden = false;
+            message.textContent =
+                data?.length === 1
+                    ? '1 bursary awaiting review.'
+                    : `${data?.length ?? 0} bursaries awaiting review.`;
+
+            if (!data || data.length === 0) {
+                list.innerHTML =
+                    '<p class="empty-state">No bursaries are awaiting review.</p>';
+                return;
+            }
+
+            list.innerHTML = data.map((bursary) => {
+                const title = escapeHtml(bursary.title || 'Untitled bursary');
+                const provider =
+                    escapeHtml(bursary.provider || 'To be verified');
+                const sourceUrl = validHttpUrl(bursary.source_url);
+                const applicationUrl = validHttpUrl(bursary.application_url);
+
+                return `
+                    <article class="funding-card">
+                        <p class="section-kicker">${provider}</p>
+                        <h2>${title}</h2>
+                        <dl class="funding-details">
+                            <div>
+                                <dt>Closing date</dt>
+                                <dd>${escapeHtml(bursary.closing_date || 'Not provided')}</dd>
+                            </div>
+                            <div>
+                                <dt>Source</dt>
+                                <dd>${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">View source</a>` : 'Not provided'}</dd>
+                            </div>
+                        </dl>
+                        ${applicationUrl ? `<a class="button button-primary" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">Application page</a>` : ''}
+                    </article>
+                `;
+            }).join('');
+        };
+
+        initialise().catch((error) => {
+            message.textContent =
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to load bursaries.';
+            content.hidden = true;
+        });
+    }
+
+    function escapeHtml(value: unknown) {
+        return String(value)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function validHttpUrl(value: unknown) {
+        if (typeof value !== 'string') return null;
+
+        try {
+            const url = new URL(value);
+            if (!['http:', 'https:'].includes(url.protocol)) return null;
+
+            if (
+                url.hostname === 'exxaro-learnership.erecruit.co' ||
+                url.hostname === 'exxaro.erecruit.co'
+            ) {
+                return 'https://www.exxaro.com/careers/';
+            }
+
+            return url.href;
+        } catch {
+            return null;
+        }
+    }
+</script>

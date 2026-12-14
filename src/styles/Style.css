@@ -1511,6 +1511,14 @@ h3 {
 
 .funding-search {
 	max-width: 420px;
+	margin-block: 0;
+}
+
+.funding-controls {
+	display: grid;
+	grid-template-columns: minmax(220px, 1.4fr) repeat(3, minmax(150px, 1fr));
+	align-items: end;
+	gap: 12px;
 	margin-block: 28px 20px;
 }
 
@@ -2538,6 +2546,10 @@ h3 {
 	.directory-controls {
 		grid-template-columns: 1fr;
 		gap: 12px;
+	}
+
+	.funding-controls {
+		grid-template-columns: 1fr;
 	}
 
 	.directory-controls .form-status {

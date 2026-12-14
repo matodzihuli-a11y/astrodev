@@ -1,7 +1,7 @@
 
 const SEARCH_CRON = "0 4 * * *";
-const MAX_SEARCH_RESULTS = 20;
-const MAX_JOBS_PER_CHECK = 10;
+const MAX_SEARCH_RESULTS = 5;
+const MAX_JOBS_PER_CHECK = 1;
 const MAX_ATTEMPTS = 5;
 
 const SUPABASE_HEADERS = (env) => ({
@@ -69,14 +69,20 @@ async function searchBursaryPages(env) {
   const response = await parallelRequest(env, "/v1/search", {
     method: "POST",
     body: JSON.stringify({
-      objective:
-        "Find genuine South African bursary and scholarship " +
-        "web pages that may contain one or more individual " +
-        "funding opportunities. Prioritise official university, " +
-        "government and organisation websites.",
-      search_queries: searches,
-      mode: "fast",
-    }),
+  objective:
+    "Find genuine South African bursary and scholarship " +
+    "web pages that may contain one or more individual " +
+    "funding opportunities. Prioritise official university, " +
+    "government and organisation websites.",
+
+  search_queries: searches,
+
+  mode: "fast",
+
+  advanced_settings: {
+    max_results: MAX_SEARCH_RESULTS,
+  },
+}),
   });
 
   if (!response.ok) {
@@ -289,8 +295,13 @@ async function queueBursaryPages(env) {
     );
 
     if (!existingResponse.ok) {
-      throw new Error("Could not check existing discovery jobs.");
-    }
+  const errorDetails = await existingResponse.text();
+
+  throw new Error(
+    `Supabase discovery jobs query failed. ` +
+    `HTTP ${existingResponse.status}: ${errorDetails}`
+  );
+}
 
     const existing = await existingResponse.json();
 
@@ -345,7 +356,7 @@ async function queueBursaryPages(env) {
 // 4. CHECK WHETHER A BURSARY ALREADY EXISTS
 // --------------------------------------------------
 
-async function bursaryAlreadyExists(env, sourceUrl, title) {
+async function getExistingBursaryTitles(env, sourceUrl) {
   const url = new URL(
     `${env.SUPABASE_URL}/rest/v1/bursaries`
   );
@@ -363,11 +374,10 @@ async function bursaryAlreadyExists(env, sourceUrl, title) {
   }
 
   const existing = await response.json();
-  const normalisedTitle = title.trim().toLowerCase();
-
-  return existing.some(
-    (item) =>
-      item.title?.trim().toLowerCase() === normalisedTitle
+  return new Set(
+    existing
+      .map((item) => item.title?.trim().toLowerCase())
+      .filter(Boolean)
   );
 }
 
@@ -426,71 +436,75 @@ function cleanArray(value) {
   )];
 }
 
-async function insertIndividualBursary(env, sourceUrl, item) {
-  if (!item || typeof item.title !== "string" ||
-      !item.title.trim()) {
-    return "skipped";
+async function insertExtractedBursaries(env, sourceUrl, items) {
+  const existingTitles = await getExistingBursaryTitles(env, sourceUrl);
+  const rows = [];
+  let duplicates = 0;
+
+  for (const item of items) {
+    if (!item || typeof item.title !== "string" ||
+        !item.title.trim()) {
+      continue;
+    }
+
+    const title = item.title.trim();
+    const normalisedTitle = title.toLowerCase();
+
+    if (existingTitles.has(normalisedTitle)) {
+      duplicates++;
+      continue;
+    }
+
+    existingTitles.add(normalisedTitle);
+
+    const amountMin = validAmount(item.amount_min);
+    const amountMax = validAmount(item.amount_max);
+    const safeAmountMax =
+      amountMin !== null &&
+      amountMax !== null &&
+      amountMax < amountMin
+        ? null
+        : amountMax;
+
+    rows.push({
+      title,
+      provider:
+        typeof item.provider === "string" && item.provider.trim()
+          ? item.provider.trim()
+          : "To be verified",
+      description:
+        typeof item.description === "string"
+          ? item.description.slice(0, 10000)
+          : null,
+      eligibility_criteria:
+        typeof item.eligibility_criteria === "string"
+          ? item.eligibility_criteria.slice(0, 10000)
+          : null,
+      application_url: validHttpUrl(item.application_url),
+      source_url: sourceUrl,
+      source_domain: new URL(sourceUrl).hostname,
+      discovery_method: "parallel",
+      review_status: "pending",
+      is_active: true,
+      field_of_study: cleanArray(item.field_of_study),
+      qualification_levels: cleanArray(item.qualification_levels),
+      institutions: cleanArray(item.institutions),
+      provinces: cleanArray(item.provinces),
+      funding_type:
+        typeof item.funding_type === "string"
+          ? item.funding_type
+          : null,
+      amount_min: amountMin,
+      amount_max: safeAmountMax,
+      currency: "ZAR",
+      closing_date: validDate(item.closing_date),
+      discovered_at: new Date().toISOString(),
+    });
   }
 
-  const title = item.title.trim();
-
-  if (await bursaryAlreadyExists(env, sourceUrl, title)) {
-    return "duplicate";
+  if (rows.length === 0) {
+    return { inserted: 0, duplicates };
   }
-
-  const amountMin = validAmount(item.amount_min);
-  const amountMax = validAmount(item.amount_max);
-
-  // Do not insert contradictory funding amounts.
-  const safeAmountMax =
-    amountMin !== null &&
-    amountMax !== null &&
-    amountMax < amountMin
-      ? null
-      : amountMax;
-
-  const bursary = {
-    title,
-    provider:
-      typeof item.provider === "string" && item.provider.trim()
-        ? item.provider.trim()
-        : "To be verified",
-
-    description:
-      typeof item.description === "string"
-        ? item.description.slice(0, 10000)
-        : null,
-
-    eligibility_criteria:
-      typeof item.eligibility_criteria === "string"
-        ? item.eligibility_criteria.slice(0, 10000)
-        : null,
-
-    application_url: validHttpUrl(item.application_url),
-    source_url: sourceUrl,
-    source_domain: new URL(sourceUrl).hostname,
-
-    discovery_method: "parallel",
-    review_status: "pending",
-    is_active: true,
-
-    field_of_study: cleanArray(item.field_of_study),
-    qualification_levels: cleanArray(item.qualification_levels),
-    institutions: cleanArray(item.institutions),
-    provinces: cleanArray(item.provinces),
-
-    funding_type:
-      typeof item.funding_type === "string"
-        ? item.funding_type
-        : null,
-
-    amount_min: amountMin,
-    amount_max: safeAmountMax,
-    currency: "ZAR",
-    closing_date: validDate(item.closing_date),
-
-    discovered_at: new Date().toISOString(),
-  };
 
   const response = await supabaseRequest(
     env,
@@ -498,12 +512,12 @@ async function insertIndividualBursary(env, sourceUrl, item) {
     {
       method: "POST",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify(bursary),
+      body: JSON.stringify(rows),
     }
   );
 
   if (response.status === 409) {
-    return "duplicate";
+    return { inserted: 0, duplicates: duplicates + rows.length };
   }
 
   if (!response.ok) {
@@ -512,7 +526,7 @@ async function insertIndividualBursary(env, sourceUrl, item) {
     );
   }
 
-  return "inserted";
+  return { inserted: rows.length, duplicates };
 }
 
 // --------------------------------------------------
@@ -592,22 +606,14 @@ async function processPendingTasks(env) {
         );
       }
 
-      let jobInserted = 0;
+      const insertResult = await insertExtractedBursaries(
+        env,
+        job.source_url,
+        bursaries
+      );
 
-      for (const item of bursaries) {
-        const outcome = await insertIndividualBursary(
-          env,
-          job.source_url,
-          item
-        );
-
-        if (outcome === "inserted") {
-          inserted++;
-          jobInserted++;
-        } else if (outcome === "duplicate") {
-          duplicates++;
-        }
-      }
+      inserted += insertResult.inserted;
+      duplicates += insertResult.duplicates;
 
       const updateResponse = await supabaseRequest(
         env,
@@ -671,16 +677,21 @@ async function processPendingTasks(env) {
 async function runDiscovery(env, runSearch = false) {
   validateEnvironment(env);
 
-  let searchResult = null;
-
+  // Search only. Do not process extraction tasks here.
   if (runSearch) {
-    searchResult = await queueBursaryPages(env);
+    const searchResult = await queueBursaryPages(env);
+
+    return {
+      search: searchResult,
+      processing: null,
+    };
   }
 
+  // Process queued extraction tasks only.
   const processingResult = await processPendingTasks(env);
 
   return {
-    search: searchResult,
+    search: null,
     processing: processingResult,
   };
 }
@@ -714,7 +725,7 @@ export default {
     }
 
     try {
-      const result = await runDiscovery(env, true);
+      const result = await runDiscovery(env, false);
 
       return Response.json({
         success: true,

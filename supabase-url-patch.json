@@ -1,0 +1,7 @@
+{
+    "SUPABASE_URL":  {
+                         "type":  "secret_text",
+                         "name":  "SUPABASE_URL",
+                         "text":  "https://uwhwrhfancxzebxhnytw.supabase.co"
+                     }
+}

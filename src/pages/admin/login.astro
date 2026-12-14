@@ -1,0 +1,192 @@
+
+---
+import Layout from '../../layouts/Layout.astro';
+export const prerender = false;
+---
+
+<Layout
+    title="Administrator Login"
+    description="Secure EduGrind administrator login."
+>
+    <section class="tool-page page-width" style="max-width: 520px; margin: 70px auto;">
+        <header class="tool-page-header">
+            <p class="section-kicker">EduGrind Administration</p>
+            <h1>Administrator login</h1>
+            <p class="section-description">
+                Sign in using your authorised administrator account.
+            </p>
+        </header>
+
+        <form id="admin-login-form" class="form-card">
+            <label class="form-field">
+                <span>Email address</span>
+                <input
+                    id="admin-email"
+                    type="email"
+                    autocomplete="username"
+                    required
+                />
+            </label>
+
+            <label class="form-field">
+                <span>Password</span>
+                <input
+                    id="admin-password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                />
+            </label>
+
+            <div id="captcha-container"></div>
+
+            <button class="button button-primary" type="submit" id="login-button">
+                Sign in
+            </button>
+
+            <p id="login-message" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+</Layout>
+
+<script>
+    import { supabase } from '../../lib/supabase';
+
+    declare global {
+        interface Window {
+            turnstile: {
+                render(
+                    container: HTMLElement,
+                    options: {
+                        sitekey: string;
+                        callback: (token: string) => void;
+                        'expired-callback': () => void;
+                        'error-callback': () => void;
+                    }
+                ): string;
+                reset(widgetId: string): void;
+            };
+        }
+    }
+
+    const form = document.querySelector<HTMLFormElement>('#admin-login-form');
+    const emailInput = document.querySelector<HTMLInputElement>('#admin-email');
+    const passwordInput = document.querySelector<HTMLInputElement>('#admin-password');
+    const button = document.querySelector<HTMLButtonElement>('#login-button');
+    const message = document.querySelector<HTMLElement>('#login-message');
+    const captchaContainer =
+        document.querySelector<HTMLElement>('#captcha-container');
+    const captchaSiteKey = import.meta.env.PUBLIC_SUPABASE_CAPTCHA_SITE_KEY;
+
+    if (
+        !form ||
+        !emailInput ||
+        !passwordInput ||
+        !button ||
+        !message ||
+        !captchaContainer
+    ) {
+        throw new Error('Administrator login elements are missing.');
+    }
+
+    const client = supabase;
+    let captchaToken: string | undefined;
+    let captchaWidgetId: string | undefined;
+
+    function loadTurnstile() {
+        if (!captchaSiteKey) {
+            message.textContent =
+                'CAPTCHA protection is enabled. Add PUBLIC_SUPABASE_CAPTCHA_SITE_KEY to the environment.';
+            button.disabled = true;
+            return;
+        }
+
+        const script = document.createElement('script');
+        script.src =
+            'https://challenges.cloudflare.com/turnstile/v0/api.js';
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+            captchaWidgetId = window.turnstile.render(captchaContainer, {
+                sitekey: captchaSiteKey,
+                callback: (token: string) => {
+                    captchaToken = token;
+                    button.disabled = false;
+                },
+                'expired-callback': () => {
+                    captchaToken = undefined;
+                    button.disabled = true;
+                },
+                'error-callback': () => {
+                    captchaToken = undefined;
+                    button.disabled = true;
+                    message.textContent =
+                        'CAPTCHA could not be loaded. Please refresh the page.';
+                },
+            });
+        };
+        document.head.appendChild(script);
+        button.disabled = true;
+    }
+
+    if (!client) {
+        message.textContent = 'Supabase is not configured. Please contact the site administrator.';
+        button.disabled = true;
+    } else {
+        loadTurnstile();
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            if (!captchaToken) {
+                message.textContent =
+                    'Please complete the CAPTCHA before signing in.';
+                return;
+            }
+
+            button.disabled = true;
+            message.textContent = 'Signing in...';
+
+            try {
+                const { data, error } = await client.auth.signInWithPassword({
+                    email: emailInput.value.trim(),
+                    password: passwordInput.value,
+                    options: {
+                        captchaToken,
+                    },
+                });
+
+                if (error) throw error;
+
+                if (!data.user) {
+                    throw new Error('Unable to identify your account.');
+                }
+
+                const { data: isAdmin, error: adminError } =
+                    await client.rpc('is_app_admin');
+
+                if (adminError) throw adminError;
+
+                if (isAdmin !== true) {
+                    await client.auth.signOut();
+                    throw new Error(
+                        'This account is not authorised to access the administrator dashboard.'
+                    );
+                }
+
+                window.location.replace('/admin/bursaries/');
+            } catch (error) {
+                message.textContent =
+                    error instanceof Error
+                        ? error.message
+                        : 'Unable to sign in. Please try again.';
+
+                captchaToken = undefined;
+                button.disabled = true;
+                if (captchaWidgetId) {
+                    window.turnstile.reset(captchaWidgetId);
+                }
+            }
+        });
+    }
+</script>
