@@ -1,0 +1,183 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+export const prerender = true;
+---
+
+<Layout title="My Career Plan" description="Organise saved careers, qualifications and next steps in a private career plan.">
+	<section class="career-page page-width">
+		<header class="career-hero">
+			<div>
+				<p class="section-kicker">Personal career plan</p>
+				<h1>Turn options into a plan.</h1>
+				<p>Keep your career ideas and milestones together and connect them to the EduGrind course shortlist.</p>
+			</div>
+		</header>
+		<div id="plan-captcha-container" class="career-captcha-container" aria-label="Security check"></div>
+		<div class="career-plan-grid">
+			<section class="career-plan-card">
+				<div class="career-section-heading">
+					<div>
+						<p class="section-kicker">Saved careers</p>
+						<h2>Career options</h2>
+					</div>
+				</div>
+				<div id="saved-careers" class="career-plan-items"></div>
+			</section>
+			<section class="career-plan-card">
+				<div class="career-section-heading">
+					<div>
+						<p class="section-kicker">Next steps</p>
+						<h2>Plan milestones</h2>
+					</div>
+				</div>
+				<label class="career-plan-add">
+					<input id="milestone-input" placeholder="Example: Check NQF Level 7 requirements" />
+					<button class="button button-primary" id="add-milestone" type="button">Add</button>
+				</label>
+				<div id="plan-milestones" class="career-plan-items"></div>
+				<a class="button button-outline" href="/courses/">Open course shortlist</a>
+			</section>
+		</div>
+	</section>
+</Layout>
+
+<script>
+	import { supabase } from '../../../lib/supabase';
+	import { getEduGrindGuest } from '../../../lib/anonymous-auth';
+
+	const savedContainer = document.querySelector('#saved-careers');
+	const milestoneContainer = document.querySelector('#plan-milestones');
+	const milestoneInput = document.querySelector('#milestone-input');
+	const captchaContainer = document.querySelector('#plan-captcha-container');
+	const captchaSiteKey = import.meta.env.PUBLIC_SUPABASE_CAPTCHA_SITE_KEY;
+	let captchaToken;
+	let currentUser;
+	let currentPlanId;
+	let saved = [];
+	let milestones = [];
+	try { saved = JSON.parse(localStorage.getItem('edugrind-career-saves') || '[]'); } catch {}
+	try { milestones = JSON.parse(localStorage.getItem('edugrind-career-milestones') || '[]'); } catch {}
+
+	const renderSaved = () => {
+		savedContainer.replaceChildren();
+		if (!saved.length) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-state';
+			empty.textContent = 'No careers saved yet.';
+			savedContainer.append(empty);
+			return;
+		}
+		saved.forEach((slug) => {
+			const link = document.createElement('a');
+			link.className = 'career-plan-item';
+			link.href = `/careers/occupations/${slug}/`;
+			link.textContent = slug.replaceAll('-', ' ').replace(/(^| )([a-z])/g, (_m, _s, letter) => ` ${letter.toUpperCase()}`);
+			savedContainer.append(link);
+		});
+	};
+	const renderMilestones = () => {
+		milestoneContainer.replaceChildren();
+		if (!milestones.length) {
+			const empty = document.createElement('p');
+			empty.className = 'empty-state';
+			empty.textContent = 'No milestones added yet.';
+			milestoneContainer.append(empty);
+		}
+		milestones.forEach((milestone, index) => {
+			const row = document.createElement('label');
+			row.className = 'career-plan-item';
+			const checkbox = document.createElement('input');
+			checkbox.type = 'checkbox';
+			checkbox.checked = Boolean(milestone.completed);
+			checkbox.addEventListener('change', () => {
+				milestones[index].completed = checkbox.checked;
+				localStorage.setItem('edugrind-career-milestones', JSON.stringify(milestones));
+			});
+			row.append(checkbox, document.createTextNode(milestone.title));
+			milestoneContainer.append(row);
+		});
+	};
+	document.querySelector('#add-milestone').addEventListener('click', () => {
+		const title = milestoneInput.value.trim();
+		if (!title) return;
+		milestones.push({title, completed:false});
+		localStorage.setItem('edugrind-career-milestones', JSON.stringify(milestones));
+		milestoneInput.value = '';
+		renderMilestones();
+		syncMilestone(title).catch(() => {});
+	});
+	const syncMilestone = async (title) => {
+		if (!supabase || !currentUser) return;
+		if (!currentPlanId) {
+			const { data: existingPlans, error: existingError } = await supabase
+				.from('student_career_plans')
+				.select()
+				.eq('student_id', currentUser.id)
+				.order('created_at', { ascending: true })
+				.limit(1);
+			if (existingError) throw existingError;
+			if (existingPlans?.[0]) {
+				currentPlanId = existingPlans[0].id;
+			} else {
+				const { data: plans, error: planError } = await supabase
+					.from('student_career_plans')
+					.insert({
+						student_id: currentUser.id,
+						plan_name: 'My Career Plan',
+					})
+					.select()
+					.limit(1);
+				if (planError) throw planError;
+				currentPlanId = plans?.[0]?.id;
+			}
+		}
+		if (!currentPlanId) return;
+		await supabase.from('student_career_plan_items').insert({
+			plan_id: currentPlanId,
+			item_type: 'milestone',
+			title,
+			completed: false,
+			display_order: milestones.length,
+		});
+	};
+
+	const syncSavedCareers = async () => {
+		if (!supabase) return;
+		const user = await getEduGrindGuest(captchaToken);
+		currentUser = user;
+		const { data: dbSaves, error } = await supabase
+			.from('student_career_saves')
+			.select('career_id, careers(title,slug)')
+			.eq('student_id', user.id);
+		if (error) throw error;
+		if (dbSaves?.length) {
+			saved = [...new Set([
+				...saved,
+				...dbSaves.map((item) => item.careers?.slug).filter(Boolean),
+			])];
+			localStorage.setItem('edugrind-career-saves', JSON.stringify(saved));
+		}
+		renderSaved();
+	};
+
+	if (captchaContainer && captchaSiteKey) {
+		const script = document.createElement('script');
+		script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+		script.async = true;
+		script.onload = () => {
+			window.turnstile.render(captchaContainer, {
+				sitekey: captchaSiteKey,
+				callback: (token) => {
+					captchaToken = token;
+					syncSavedCareers().catch(() => {});
+				},
+				'expired-callback': () => { captchaToken = undefined; },
+			});
+		};
+		document.head.append(script);
+	} else if (supabase) {
+		syncSavedCareers().catch(() => {});
+	}
+	renderSaved();
+	renderMilestones();
+</script>

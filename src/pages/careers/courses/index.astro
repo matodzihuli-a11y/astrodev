@@ -1,0 +1,107 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../../lib/supabase';
+
+export const prerender = false;
+
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+const result = supabase
+	? await supabase.from('qualifications').select('id,name,saqa_id,qualification_type,nqf_level,duration_years').eq('is_active',true).order('name').limit(10000)
+	: { data: [] };
+const qualifications = result.data ?? [];
+
+const mappingResult = supabase
+	? await supabase
+		.from('qualification_careers')
+		.select('qualification_id,relationship_type,suitability_level,mapping_notes,verification_status,careers(id,title,slug,short_description,status)')
+		.in('verification_status', ['verified', 'unverified'])
+		.limit(5000)
+	: { data: [] };
+const qualificationMappings = (mappingResult.data ?? []).filter((mapping: any) =>
+	mapping.careers?.status === 'published'
+);
+---
+
+<Layout title="Careers by Qualification" description="Explore occupations connected to a course in the EduGrind qualification catalogue.">
+	<section class="career-page page-width">
+		<header class="career-hero">
+			<div>
+				<p class="section-kicker">Course-to-career explorer</p>
+				<h1>Choose a qualification. Discover possible careers.</h1>
+				<p>Review the occupations linked to a course, then verify the role, registration and programme requirements on official sources.</p>
+			</div>
+		</header>
+		<div class="career-search-panel">
+			<label class="career-search-field" for="qualification-search">
+				<span>Search qualification</span>
+				<input id="qualification-search" type="search" placeholder="Type a course name" />
+			</label>
+			<label class="career-search-field" for="qualification-select">
+				<span>Qualification</span>
+				<select id="qualification-select" disabled={qualifications.length === 0}>
+					<option value="">Select a qualification</option>
+					{qualifications.map((qualification) => (
+						<option value={qualification.id} data-name={qualification.name}>{qualification.name}</option>
+					))}
+				</select>
+			</label>
+			<button class="button button-primary" id="show-careers" type="button" disabled={qualifications.length === 0}>Explore careers</button>
+		</div>
+		<div class="career-feature-grid" id="qualification-careers">
+			<p class="career-no-results" id="qualification-empty">Search or select a qualification to begin.</p>
+		</div>
+	</section>
+</Layout>
+
+<script define:vars={{ qualifications, qualificationMappings }}>
+	window.edugrindCareerQualifications = qualifications;
+	window.edugrindCareerMappings = qualificationMappings;
+</script>
+<script>
+	const search = document.querySelector('#qualification-search');
+	const select = document.querySelector('#qualification-select');
+	const button = document.querySelector('#show-careers');
+	const result = document.querySelector('#qualification-careers');
+	const mappings = window.edugrindCareerMappings || [];
+
+	search.addEventListener('input', () => {
+		const query = search.value.trim().toLocaleLowerCase();
+		[...select.options].forEach((option, index) => {
+			if (index === 0) return;
+			option.hidden = Boolean(query) && !option.dataset.name.toLocaleLowerCase().includes(query);
+		});
+	});
+	button.addEventListener('click', () => {
+		const option = select.selectedOptions[0];
+		result.replaceChildren();
+		if (!option || !option.value) {
+			const empty = document.createElement('p');
+			empty.className = 'career-no-results';
+			empty.textContent = 'Select a qualification first.';
+			result.append(empty);
+			return;
+		}
+		const name = option.dataset.name;
+		const matches = mappings.filter((mapping) =>
+			mapping.qualification_id === option.value
+		);
+		const heading = document.createElement('p');
+		heading.className = 'career-no-results';
+		heading.textContent = matches.length
+			? `Qualification selected: ${name}. ${matches.length} related occupation${matches.length === 1 ? '' : 's'} found. Unverified mappings are provisional.`
+			: `Qualification selected: ${name}. No published career mappings are recorded yet.`;
+		result.append(heading);
+		matches.forEach((mapping) => {
+			const career = mapping.careers;
+			if (!career) return;
+			const card = document.createElement('article');
+			card.className = 'career-feature-card';
+			card.innerHTML = `<div><p class="section-kicker">${mapping.verification_status === 'verified' ? 'Verified mapping' : 'Provisional mapping'}</p><h3>${career.title}</h3><p>${career.short_description || mapping.mapping_notes || 'Explore this occupation and verify the pathway.'}</p></div><a class="button button-outline" href="/careers/occupations/${career.slug}/">View career</a>`;
+			result.append(card);
+		});
+	});
+</script>

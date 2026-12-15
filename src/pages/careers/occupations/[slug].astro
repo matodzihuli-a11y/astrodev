@@ -1,0 +1,229 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../../lib/supabase';
+
+export const prerender = false;
+
+const slug = Astro.params.slug;
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+
+const { data: careers } = supabase
+	? await supabase.from('careers').select('*, career_categories(name,slug)').eq('slug', slug).eq('status','published').limit(1)
+	: { data: [] };
+const career = careers?.[0] ?? null;
+
+let linkedQualifications = [];
+let skills = [];
+let pathways = [];
+if (career && supabase) {
+	const [mappingResult, skillResult, pathwayResult] = await Promise.all([
+		supabase
+			.from('qualification_careers')
+			.select('id,relationship_type,suitability_level,mapping_notes,verification_status,qualifications(id,name,qualification_type,nqf_level,duration_years,is_active)')
+			.eq('career_id', career.id)
+			.in('verification_status', ['verified', 'unverified'])
+			.limit(250),
+		supabase
+			.from('career_skill_links')
+			.select('importance,description,career_skills(name,description,skill_type)')
+			.eq('career_id', career.id)
+			.limit(100),
+		supabase
+			.from('career_pathway_steps')
+			.select('step_number,stage,title,description,duration_notes,qualification_id')
+			.eq('career_id', career.id)
+			.order('step_number')
+			.limit(100),
+	]);
+	linkedQualifications = (mappingResult.data ?? []).filter((mapping: any) =>
+		mapping.qualifications?.is_active
+	);
+	skills = skillResult.data ?? [];
+	pathways = pathwayResult.data ?? [];
+}
+
+const fallbackProfiles: Record<string, any> = {
+	accountant: {
+		title:'Accountant',
+		short_description:'Prepare and examine financial records, reports and systems.',
+		overview:'Accountants help organisations record, understand and report financial information.',
+		responsibilities:['Prepare financial statements','Review and reconcile records','Assist with budgeting and tax','Explain financial results'],
+		work_environment:'Offices, professional firms and organisations across sectors.',
+		qualification_notes:'A formal accounting qualification plus professional experience may be required for certain registration statuses.',
+		registration_notes:'Professional bodies and registration routes differ. Verify the exact designation and programme accreditation.',
+	},
+};
+const profile = career ?? fallbackProfiles[String(slug)] ?? null;
+const responsibilities = profile?.responsibilities?.length ? profile.responsibilities : ['Confirm typical responsibilities','Review official role descriptions','Speak with working professionals','Assess the education pathway'];
+---
+
+<Layout title={profile ? `${profile.title} Career Profile` : 'Career Not Found'} description={profile?.short_description || 'Explore South African career guidance.'}>
+	<section class="career-page page-width">
+		{profile ? (
+			<>
+				<header class="career-profile-header">
+					<div>
+						<p class="section-kicker">Occupation profile</p>
+						<h1>{profile.title}</h1>
+						<p>{profile.short_description}</p>
+					</div>
+					<div class="career-profile-actions">
+						<button class="button button-primary" id="save-career" type="button" data-career-slug={slug} data-career-id={career?.id || ''}>Save career</button>
+						<a class="button button-outline" href="/careers/compare/">Compare careers</a>
+					</div>
+				</header>
+
+				<div id="career-captcha-container" class="career-captcha-container" aria-label="Security check"></div>
+
+				<div class="career-profile-grid">
+					<article class="career-profile-main">
+						<section>
+							<p class="section-kicker">Career overview</p>
+							<h2>What does this career involve?</h2>
+							<p>{profile.overview}</p>
+						</section>
+						<section>
+							<p class="section-kicker">Day-to-day work</p>
+							<h2>Typical responsibilities</h2>
+							<ul class="career-detail-list">
+								{responsibilities.map((item) => <li>{item}</li>)}
+							</ul>
+						</section>
+						{skills.length > 0 && (
+							<section>
+								<p class="section-kicker">Skills to develop</p>
+								<h2>Relevant skills</h2>
+								<ul class="career-detail-list">
+									{skills.map((skill: any) => (
+										<li>
+											<strong>{skill.career_skills?.name}</strong>
+											{skill.career_skills?.description ? ` - ${skill.career_skills.description}` : ''}
+										</li>
+									))}
+								</ul>
+							</section>
+						)}
+						{linkedQualifications.length > 0 && (
+							<section>
+								<p class="section-kicker">Education pathways</p>
+								<h2>Linked qualifications</h2>
+								<div class="career-linked-grid">
+									{linkedQualifications.map((mapping: any) => (
+										<article>
+											<p class="section-kicker">
+												{mapping.verification_status === 'verified' ? 'Verified relationship' : 'Provisional relationship'}
+											</p>
+											<h3>{mapping.qualifications.name}</h3>
+											<p>{mapping.mapping_notes || 'Confirm programme and entry requirements with the institution.'}</p>
+										</article>
+									))}
+								</div>
+							</section>
+						)}
+						{pathways.length > 0 && (
+							<section>
+								<p class="section-kicker">Roadmap</p>
+								<h2>Career pathway</h2>
+								<ol class="career-pathway-list">
+									{pathways.map((step: any) => (
+										<li>
+											<strong>{step.title}</strong>
+											<span>{step.description || step.stage}</span>
+											{step.duration_notes && <small>{step.duration_notes}</small>}
+										</li>
+									))}
+								</ol>
+							</section>
+						)}
+					</article>
+					<aside class="career-profile-aside">
+						<section>
+							<p class="section-kicker">Work environment</p>
+							<p>{profile.work_environment || 'Confirm typical employers and working settings for the role.'}</p>
+						</section>
+						<section>
+							<p class="section-kicker">Education</p>
+							<p>{profile.qualification_notes || 'Check relevant qualification programmes and institutional requirements.'}</p>
+						</section>
+						<section>
+							<p class="section-kicker">Registration</p>
+							<p>{profile.registration_notes || 'Confirm professional registration and additional training requirements.'}</p>
+						</section>
+						<a class="button button-outline" href="/careers/courses/">Explore linked qualifications</a>
+					</aside>
+				</div>
+				<p class="career-verification-note"><strong>Verification status:</strong> Career information and qualification relationships must be confirmed against current official sources before making a final study decision.</p>
+			</>
+		) : (
+			<div class="empty-state">
+				<h1>Career not found</h1>
+				<p>This occupation is not available in the published career catalogue.</p>
+				<a class="button button-primary" href="/careers/occupations/">Browse careers</a>
+			</div>
+		)}
+	</section>
+</Layout>
+
+<script>
+	import { supabase } from '../../../lib/supabase';
+	import { getEduGrindGuest } from '../../../lib/anonymous-auth';
+
+	const saveButton = document.querySelector('#save-career');
+	const captchaContainer = document.querySelector('#career-captcha-container');
+	const captchaSiteKey = import.meta.env.PUBLIC_SUPABASE_CAPTCHA_SITE_KEY;
+	let captchaToken;
+	let captchaWidgetId;
+
+	if (captchaContainer && captchaSiteKey) {
+		const script = document.createElement('script');
+		script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+		script.async = true;
+		script.onload = () => {
+			captchaWidgetId = window.turnstile.render(captchaContainer, {
+				sitekey: captchaSiteKey,
+				callback: (token) => { captchaToken = token; },
+				'expired-callback': () => { captchaToken = undefined; },
+			});
+		};
+		document.head.append(script);
+	}
+
+	saveButton?.addEventListener('click', async () => {
+		const slug = saveButton.dataset.careerSlug;
+		const careerId = saveButton.dataset.careerId;
+		const key = 'edugrind-career-saves';
+		let saved = [];
+		try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+		if (!saved.includes(slug)) saved.push(slug);
+		localStorage.setItem(key, JSON.stringify(saved));
+
+		if (supabase && careerId) {
+			try {
+				if (!captchaToken && captchaSiteKey) {
+					saveButton.textContent = 'Complete security check';
+					return;
+				}
+				const user = await getEduGrindGuest(captchaToken);
+				const { error } = await supabase
+					.from('student_career_saves')
+					.upsert({ student_id: user.id, career_id: careerId }, {
+						onConflict: 'student_id,career_id',
+						ignoreDuplicates: true,
+					});
+				if (error) throw error;
+				saveButton.textContent = 'Career saved';
+				saveButton.setAttribute('disabled', '');
+				return;
+			} catch (error) {
+				saveButton.textContent = 'Saved on this device';
+				saveButton.removeAttribute('disabled');
+			}
+		}
+		saveButton.textContent = 'Career saved';
+		saveButton.setAttribute('disabled','');
+	});
+</script>

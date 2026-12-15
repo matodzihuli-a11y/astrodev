@@ -1,0 +1,82 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+import { env } from 'cloudflare:workers';
+import { createSupabaseClient } from '../../../lib/supabase';
+
+export const prerender = false;
+
+const supabase = createSupabaseClient(
+	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
+	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+const [careerResult, categoryResult] = supabase
+	? await Promise.all([
+		supabase.from('careers').select('title,slug,short_description,career_level,category_id').eq('status','published').order('title'),
+		supabase.from('career_categories').select('id,name,slug').eq('is_active',true).order('display_order'),
+	])
+	: [{ data: [] }, { data: [] }];
+const careers = careerResult.data ?? [];
+const categories = categoryResult.data ?? [];
+const fallback = [
+	{ title:'Accountant', slug:'accountant', short_description:'Prepare and examine financial records, reports and systems.', category_id:null },
+	{ title:'Financial Analyst', slug:'financial-analyst', short_description:'Interpret financial data to support forecasts and decisions.', category_id:null },
+	{ title:'Software Developer', slug:'software-developer', short_description:'Design, build, test and maintain software applications.', category_id:null },
+	{ title:'Civil Engineer', slug:'civil-engineer', short_description:'Plan and design infrastructure and development projects.', category_id:null },
+	{ title:'Registered Nurse', slug:'registered-nurse', short_description:'Provide patient care, health education and clinical support.', category_id:null },
+	{ title:'Teacher', slug:'teacher', short_description:'Plan and deliver learning for learners in schools or other settings.', category_id:null },
+];
+const displayedCareers = careers.length ? careers : fallback;
+---
+
+<Layout title="Explore Careers" description="Browse occupations, education requirements and practical career pathways.">
+	<section class="career-page page-width">
+		<header class="career-hero">
+			<div>
+				<p class="section-kicker">Occupation directory</p>
+				<h1>Explore careers.</h1>
+				<p>Search occupations and use the category filter to narrow your starting options.</p>
+			</div>
+		</header>
+		<div class="career-search-panel">
+			<label class="career-search-field" for="occupation-search">
+				<span>Search occupation name</span>
+				<input id="occupation-search" type="search" placeholder="Try Accountant or Nurse" />
+			</label>
+			<label class="career-search-field" for="occupation-industry">
+				<span>Industry</span>
+				<select id="occupation-industry">
+					<option value="">All industries</option>
+					{categories.map((category) => <option value={category.id}>{category.name}</option>)}
+				</select>
+			</label>
+			<a class="button button-outline" href="/careers/courses/">Search by course</a>
+		</div>
+		<div class="career-feature-grid" id="occupation-grid">
+			{displayedCareers.map((career) => (
+				<article class="career-feature-card" data-name={career.title.toLocaleLowerCase()} data-category={career.category_id || ''}>
+					<div>
+						<p class="section-kicker">Occupation</p>
+						<h3>{career.title}</h3>
+						<p>{career.short_description || 'Explore education requirements, skills and a practical career pathway.'}</p>
+					</div>
+					<a class="button button-outline" href={`/careers/occupations/${career.slug}/`}>View career</a>
+				</article>
+		 ))}
+		</div>
+	</section>
+</Layout>
+
+<script>
+	const search = document.querySelector('#occupation-search');
+	const industry = document.querySelector('#occupation-industry');
+	const cards = [...document.querySelectorAll('#occupation-grid [data-name]')];
+	const filter = () => {
+		const query = search.value.trim().toLocaleLowerCase();
+		cards.forEach((card) => {
+			card.hidden = Boolean(query && !card.dataset.name.includes(query))
+				|| Boolean(industry.value && card.dataset.category !== industry.value);
+		});
+	};
+	search.addEventListener('input', filter);
+	industry.addEventListener('change', filter);
+</script>

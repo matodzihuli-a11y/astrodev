@@ -1,0 +1,37 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+export const prerender = true;
+---
+
+<Layout title="Compare Careers" description="Compare occupations side by side using education, responsibilities and work environment.">
+	<section class="career-page page-width">
+		<header class="career-hero">
+			<div>
+				<p class="section-kicker">Career comparison</p>
+				<h1>Compare your career options.</h1>
+				<p>Use a consistent view to compare work, education, skills and employment settings.</p>
+			</div>
+		</header>
+		<div class="career-compare-grid">
+			<article class="career-compare-card">
+				<p class="section-kicker">Option 1</p>
+				<h2><input id="career-a-name" value="Accountant" aria-label="First career name" /></h2>
+				<dl>
+					<div><dt>Typical work</dt><dd>Financial records, reporting and analysis</dd></div>
+					<div><dt>Education</dt><dd>Relevant commerce or accounting qualification</dd></div>
+					<div><dt>Environment</dt><dd>Offices, firms and organisations</dd></div>
+				</dl>
+			</article>
+			<article class="career-compare-card">
+				<p class="section-kicker">Option 2</p>
+				<h2><input id="career-b-name" value="Software Developer" aria-label="Second career name" /></h2>
+				<dl>
+					<div><dt>Typical work</dt><dd>Software design, coding, testing and maintenance</dd></div>
+					<div><dt>Education</dt><dd>Relevant IT or computer science qualification</dd></div>
+					<div><dt>Environment</dt><dd>Technology teams, consultancies and organisations</dd></div>
+				</dl>
+			</article>
+		</div>
+		<p class="career-verification-note"><strong>Next step:</strong> Replace these examples with verified occupation profiles and compare official education and registration requirements.</p>
+	</section>
+</Layout>

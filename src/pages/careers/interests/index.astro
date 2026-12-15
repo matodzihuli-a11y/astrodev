@@ -1,0 +1,67 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+export const prerender = true;
+---
+
+<Layout title="Career Interest Check" description="A short interest guide for discovering study areas and careers.">
+	<section class="career-page page-width">
+		<header class="career-hero">
+			<div>
+				<p class="section-kicker">Interest check</p>
+				<h1>What work sounds interesting?</h1>
+				<p>This is a simple reflection tool, not a test of ability or a guarantee of a career outcome.</p>
+			</div>
+		</header>
+		<section class="career-assessment">
+			<div class="career-assessment-progress"><span id="assessment-progress"></span></div>
+			<p class="section-kicker" id="assessment-step">Question 1 of 5</p>
+			<h2 id="assessment-question">Which activity would you most enjoy?</h2>
+			<div class="career-assessment-options" id="assessment-options"></div>
+		</section>
+	</section>
+</Layout>
+
+<script>
+	const questions = [
+		['Which activity would you most enjoy?', [['Analysing financial information','business'],['Solving technical problems','technology'],['Helping people','healthcare'],['Creating and communicating ideas','creative']]],
+		['Which school topic feels most natural?', [['Mathematics and science','technology'],['Business and Economics','business'],['Languages and social topics','creative'],['Life sciences and wellbeing','healthcare']]],
+		['What would you enjoy doing in a team?', [['Building a system or solution','technology'],['Improving an organisation','business'],['Supporting a community','healthcare'],['Making or presenting something','creative']]],
+		['Which setting appeals most?', [['A laboratory or technical site','technology'],['A school or community programme','education'],['An office or professional service','business'],['A farm or outdoor environment','environment']]],
+		['How do you prefer to solve problems?', [['With logic and data','technology'],['Through planning and organisation','business'],['By caring for people','healthcare'],['Through design and communication','creative']]],
+	];
+	let current = 0;
+	const scores = {};
+	const step = document.querySelector('#assessment-step');
+	const question = document.querySelector('#assessment-question');
+	const options = document.querySelector('#assessment-options');
+	const progress = document.querySelector('#assessment-progress');
+
+	const render = () => {
+		if (current >= questions.length) {
+			const top = Object.entries(scores).sort((a,b) => b[1]-a[1])[0]?.[0] || 'business';
+			const labels = {business:'Business and Management',technology:'Information Technology or Engineering',healthcare:'Healthcare',creative:'Creative and Media',education:'Education',environment:'Agriculture and Environment'};
+			step.textContent = 'Your suggested starting areas';
+			question.textContent = `Explore ${labels[top]}`;
+			progress.style.width = '100%';
+			options.innerHTML = `<p class=\"career-assessment-copy\">This result highlights areas to research. Your interests do not determine your ability or final career choice.</p><div class=\"button-row\"><a class=\"button button-primary\" href=\"/careers/occupations/\">Explore occupations</a><a class=\"button button-outline\" href=\"/careers/courses/\">Explore qualifications</a></div>`;
+			return;
+		}
+		step.textContent = `Question ${current + 1} of ${questions.length}`;
+		question.textContent = questions[current][0];
+		progress.style.width = `${((current) / questions.length) * 100}%`;
+		options.replaceChildren();
+		questions[current][1].forEach(([label, value]) => {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'career-assessment-option';
+			button.textContent = label;
+			button.addEventListener('click', () => {
+				scores[value] = (scores[value] || 0) + 1;
+				current += 1;
+				render();
+			});
+			options.append(button);
+		});
+	};
+	render();
+</script>
