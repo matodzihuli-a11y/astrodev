@@ -82,28 +82,22 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 				<form id="course-form" class="form-grid">
 					<label class="form-field form-field-wide">
 						<span>Qualification name</span>
-						<input
-							name="qualificationName"
+						<select
+							name="qualification"
 							id="course-qualification"
-							list="course-qualification-options"
 							required
-							autocomplete="off"
-							placeholder="Type at least 4 letters"
-						/>
-						<datalist id="course-qualification-options">
+						>
+							<option value="">Select a qualification</option>
 							{qualifications.map((qualification) => (
-								<option value={`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`} />
+								<option value={qualification.id}>
+									{`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`}
+								</option>
 							))}
-						</datalist>
-						<input type="hidden" name="qualification" id="course-qualification-id" />
+						</select>
 					</label>
 					<label class="form-field">
 						<span>Degree type</span>
 						<input name="qualificationType" id="course-qualification-type" readonly placeholder="Selected from qualification record" />
-					</label>
-					<label class="form-field">
-						<span>Minimum APS score</span>
-						<input name="minAps" id="course-min-aps" readonly placeholder="Available from qualification record" />
 					</label>
 					<label class="form-field">
 						<span>Duration</span>
@@ -118,22 +112,6 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 					<label class="form-field">
 						<span>Field of study</span>
 						<input name="field" id="course-field-of-study" maxlength="80" readonly placeholder="Prepopulated from the qualification" />
-					</label>
-					<label class="form-field">
-						<span>Estimated annual tuition (R, optional)</span>
-						<input name="tuition" type="number" min="0" step="100" placeholder="Your own verified estimate" />
-					</label>
-					<label class="form-field">
-						<span>Your APS (same institution's method)</span>
-						<input id="learner-aps" type="number" min="0" max="100" step="1" placeholder="Use the institution's own calculator" />
-					</label>
-					<label class="form-field form-field-wide">
-						<span>Required subjects or extra conditions</span>
-						<input name="requirements" maxlength="180" placeholder="Record the official subject and mark requirements" />
-					</label>
-					<label class="form-field form-field-wide">
-						<span>Official course or prospectus URL (HTTPS)</span>
-						<input name="sourceUrl" type="url" placeholder="https://..." />
 					</label>
 					<div class="form-field form-field-wide">
 						<button class="button button-primary" type="submit">Add to my shortlist</button>
@@ -183,19 +161,13 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 	const status = document.querySelector('#course-status');
 	const search = document.querySelector('#course-search');
 	const qualificationSelect = document.querySelector('#course-qualification');
-	const qualificationIdInput = document.querySelector('#course-qualification-id');
-	const qualificationOptions = document.querySelector('#course-qualification-options');
 	const institutionSelect = document.querySelector('#course-institution');
 	const qualificationType = document.querySelector('#course-qualification-type');
-	const minimumAps = document.querySelector('#course-min-aps');
 	const duration = document.querySelector('#course-duration');
 	const fieldOfStudy = document.querySelector('#course-field-of-study');
 	const catalogue = window.edugrindCatalogue;
 	let shortlist = [];
 
-	let qualificationSearchTimer;
-	const qualificationLabel = (qualification) =>
-		`${qualification.name}${qualification.saqa_id ? ` (SAQA ${qualification.saqa_id})` : ''}`;
 	const inferFieldOfStudy = (name) => {
 		const text = String(name || '').toLocaleLowerCase();
 		if (/engineering|engineer/.test(text)) return 'Engineering';
@@ -217,13 +189,11 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 	const selectQualification = (qualification) => {
 		institutionSelect.replaceChildren();
 		institutionSelect.disabled = !qualification;
-		qualificationIdInput.value = qualification?.id ?? '';
 
 		qualificationType.value = qualification?.qualification_type || '';
 		fieldOfStudy.value = qualification
 			? (qualification.field_of_study || inferFieldOfStudy(qualification.name))
 			: '';
-		minimumAps.value = qualification?.minimum_aps == null ? '' : String(qualification.minimum_aps);
 		duration.value = qualification?.duration_years == null
 			? ''
 			: `${qualification.duration_years} year${Number(qualification.duration_years) === 1 ? '' : 's'}`;
@@ -251,69 +221,9 @@ const qualificationOfferings = (offeringResult.data ?? []).filter((offering) =>
 		}
 	};
 
-	const updateQualificationOptions = (matches) => {
-		qualificationOptions.replaceChildren();
-		for (const qualification of matches) {
-			const option = document.createElement('option');
-			option.value = qualificationLabel(qualification);
-			qualificationOptions.append(option);
-		}
-	};
-
-	qualificationSelect.addEventListener('input', () => {
-		const text = qualificationSelect.value.trim();
-		clearTimeout(qualificationSearchTimer);
-		qualificationIdInput.value = '';
-
-		const exact = catalogue.qualifications.find((qualification) =>
-			qualificationLabel(qualification).toLocaleLowerCase() === text.toLocaleLowerCase()
-		);
-		if (exact) {
-			selectQualification(exact);
-			return;
-		}
-
-		selectQualification(null);
-		if (text.length < 4) {
-			updateQualificationOptions(
-				catalogue.qualifications
-					.filter((qualification) => qualification.name.toLocaleLowerCase().includes(text.toLocaleLowerCase()))
-					.slice(0, 30)
-			);
-			return;
-		}
-
-		qualificationSearchTimer = setTimeout(async () => {
-			const localMatches = catalogue.qualifications
-				.filter((qualification) => qualification.name.toLocaleLowerCase().startsWith(text.toLocaleLowerCase()))
-				.slice(0, 50);
-			if (!supabase) {
-				updateQualificationOptions(localMatches);
-				return;
-			}
-			const { data, error } = await supabase
-				.from('qualifications')
-				.select('id,saqa_id,name,qualification_type,nqf_level,nqf_level_label,duration_years,minimum_aps,saqa_url,source_url,is_active')
-				.eq('is_active', true)
-				.ilike('name', `${text}%`)
-				.order('name')
-				.limit(50);
-			if (error) return;
-			const matches = data ?? [];
-			for (const qualification of matches) {
-				if (!catalogue.qualifications.some((entry) => entry.id === qualification.id)) {
-					catalogue.qualifications.push(qualification);
-				}
-			}
-			updateQualificationOptions(matches);
-		}, 250);
-	});
-
 	qualificationSelect.addEventListener('change', () => {
-		const text = qualificationSelect.value.trim();
-		const exact = catalogue.qualifications.find((qualification) =>
-			qualificationLabel(qualification).toLocaleLowerCase() === text.toLocaleLowerCase()
-		);
+		const qualificationId = qualificationSelect.value.trim();
+		const exact = catalogue.qualifications.find((qualification) => qualification.id === qualificationId);
 		selectQualification(exact ?? null);
 	});
 
@@ -538,9 +448,6 @@ const clearButton = document.getElementById('clear-course-form');
 clearButton?.addEventListener('click', (event) => {
     event.preventDefault();
 
-    // Cancel any pending qualification search
-    clearTimeout(qualificationSearchTimer);
-
     // Explicitly clear every input, select and textarea in the form
     courseForm.querySelectorAll('input, select, textarea').forEach((field) => {
         if (field.tagName === 'SELECT') {
@@ -553,14 +460,9 @@ clearButton?.addEventListener('click', (event) => {
     // Clear the selected qualification and its automatically populated details
     selectQualification(null);
 
-    // Clear qualification search suggestions
-    updateQualificationOptions([]);
-
     // Explicitly clear qualification fields
     qualificationSelect.value = '';
-    qualificationIdInput.value = '';
     qualificationType.value = '';
-    minimumAps.value = '';
     duration.value = '';
     fieldOfStudy.value = '';
 
