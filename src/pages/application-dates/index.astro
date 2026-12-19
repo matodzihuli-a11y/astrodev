@@ -12,8 +12,9 @@ const supabase = createSupabaseClient(
 const applicationResult = supabase
 	? await supabase
 		.from('application_dates')
-		.select('name,academic_year,opens,closes,status,source_url,last_verified')
+		.select('name,academic_year,opens,closes,status,source_url,last_verified,review_status')
 		.eq('is_active', true)
+		.eq('review_status', 'approved')
 		.order('closes', { ascending: false })
 	: { data: [], error: new Error('Supabase is not configured') };
 const applicationDates = applicationResult.data ?? [];
@@ -56,15 +57,17 @@ const formatDateParts = (dateValue: string | null) => {
 		</div>
 		))}
 
-		<section class="tool-card">
-			<p class="section-kicker">University and TVET deadlines</p>
-			<h2>No current dates are confirmed in this directory</h2>
-			<p class="muted-copy">Application dates can differ by institution, campus, qualification, and applicant type. We will not fill a calendar with estimated dates. Use the official directories to open each institution's current application information.</p>
-			<div class="button-row">
-				<a class="button button-outline" href="/universities/">Browse universities</a>
-				<a class="button button-outline" href="/tvet-colleges/">TVET college information</a>
-			</div>
-		</section>
+		{applicationDates.length === 0 && (
+			<section class="tool-card">
+				<p class="section-kicker">University and TVET deadlines</p>
+				<h2>No current dates are confirmed in this directory</h2>
+				<p class="muted-copy">Application dates can differ by institution, campus, qualification, and applicant type. We will not fill a calendar with estimated dates. Use the official directories to open each institution's current application information.</p>
+				<div class="button-row">
+					<a class="button button-outline" href="/universities/">Browse universities</a>
+					<a class="button button-outline" href="/tvet-colleges/">TVET college information</a>
+				</div>
+			</section>
+		)}
 
 		{error && <p class="notice notice-warning">Application-date data loading.</p>}
 	</section>

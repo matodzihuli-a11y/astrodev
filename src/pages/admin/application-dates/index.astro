@@ -1,0 +1,188 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+
+export const prerender = false;
+---
+
+<Layout
+	title="Application Date Administration"
+	description="Review discovered university and TVET application dates."
+>
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">EduGrind Administration</p>
+			<h1>Application date review</h1>
+			<p class="section-description">
+				Approve only dates that are confirmed on an official institution source.
+			</p>
+		</header>
+
+		<p id="admin-message" role="status" aria-live="polite">Checking administrator access...</p>
+		<label class="form-field" style="max-width: 240px;">
+			<span>Review status</span>
+			<select id="review-status-filter">
+				<option value="pending">Pending</option>
+				<option value="approved">Approved</option>
+				<option value="rejected">Rejected</option>
+				<option value="all">All</option>
+			</select>
+		</label>
+		<div id="application-date-admin-content" hidden>
+			<div class="form-card">
+				<div id="application-date-list"></div>
+			</div>
+		</div>
+	</section>
+</Layout>
+
+<script>
+	import { supabase } from '../../../lib/supabase';
+
+	const message = document.querySelector<HTMLElement>('#admin-message');
+	const content = document.querySelector<HTMLElement>('#application-date-admin-content');
+	const list = document.querySelector<HTMLElement>('#application-date-list');
+	const statusFilter = document.querySelector<HTMLSelectElement>('#review-status-filter');
+
+	if (!message || !content || !list || !statusFilter) {
+		throw new Error('Application date administration elements are missing.');
+	}
+
+	if (!supabase) {
+		message.textContent = 'Supabase is not configured.';
+	} else {
+		const initialise = async () => {
+			const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+			if (sessionError || !sessionData.session) {
+				window.location.replace('/admin/login/');
+				return;
+			}
+
+			const { data: isAdmin, error: adminError } = await supabase.rpc('is_app_admin');
+			if (adminError || isAdmin !== true) {
+				await supabase.auth.signOut();
+				window.location.replace('/admin/login/');
+				return;
+			}
+
+			const loadApplicationDates = async () => {
+				let query = supabase
+					.from('application_dates')
+					.select('*, institutions(name, institution_type)')
+					.order('discovered_at', { ascending: false });
+
+				if (statusFilter.value !== 'all') {
+					query = query.eq('review_status', statusFilter.value);
+				}
+
+				const { data, error } = await query;
+				if (error) throw error;
+
+				content.hidden = false;
+				message.textContent = data?.length === 1
+					? '1 application date found.'
+					: `${data?.length ?? 0} application dates found.`;
+
+				if (!data || data.length === 0) {
+					list.innerHTML = '<p class="empty-state">No application dates match this status.</p>';
+					return;
+				}
+
+				list.innerHTML = data.map((item) => {
+					const institutionName = escapeHtml(item.institutions?.name || item.name);
+					const title = escapeHtml(item.name);
+					const status = escapeHtml(item.review_status || 'pending');
+					const sourceUrl = validHttpUrl(item.source_url);
+
+					return `
+						<article class="funding-card">
+							<p class="section-kicker">${institutionName}</p>
+							<h2>${title}</h2>
+							<p><strong>Status:</strong> ${status}</p>
+							<p><strong>Academic year:</strong> ${escapeHtml(item.academic_year || 'Not provided')}</p>
+							<dl class="funding-details">
+								<div><dt>Opens</dt><dd>${escapeHtml(item.opens || 'Not provided')}</dd></div>
+								<div><dt>Closes</dt><dd>${escapeHtml(item.closes || 'Not provided')}</dd></div>
+								<div><dt>Source</dt><dd>${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">View official source</a>` : 'Not provided'}</dd></div>
+							</dl>
+							<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
+								${item.review_status !== 'approved'
+									? `<button class="button button-primary" type="button" data-application-action="approved" data-application-id="${escapeHtml(item.id)}">Approve</button>`
+									: ''}
+								${item.review_status !== 'rejected'
+									? `<button class="button" type="button" data-application-action="rejected" data-application-id="${escapeHtml(item.id)}">Reject</button>`
+									: ''}
+								${item.is_active
+									? `<button class="button" type="button" data-application-action="deactivate" data-application-id="${escapeHtml(item.id)}">Deactivate</button>`
+									: ''}
+							</div>
+						</article>
+					`;
+				}).join('');
+
+				list.querySelectorAll<HTMLButtonElement>('[data-application-action]').forEach((button) => {
+					button.addEventListener('click', async () => {
+						const id = button.dataset.applicationId;
+						const action = button.dataset.applicationAction;
+						if (!id || !action) return;
+
+						button.disabled = true;
+						message.textContent = 'Updating application date...';
+						const update = action === 'deactivate'
+							? { is_active: false }
+							: action === 'approved'
+								? { review_status: 'approved', is_active: true, last_verified: new Date().toISOString().slice(0, 10) }
+								: { review_status: 'rejected', is_active: false };
+
+						const { error: updateError } = await supabase
+							.from('application_dates')
+							.update(update)
+							.eq('id', id);
+
+						if (updateError) {
+							message.textContent = `Could not update application date: ${updateError.message}`;
+							button.disabled = false;
+							return;
+						}
+
+						message.textContent = action === 'deactivate'
+							? 'Application date deactivated.'
+							: `Application date ${action}.`;
+						await loadApplicationDates();
+					});
+				});
+			};
+
+			statusFilter.addEventListener('change', () => {
+				loadApplicationDates().catch((error) => {
+					message.textContent = error instanceof Error ? error.message : 'Unable to load application dates.';
+				});
+			});
+
+			await loadApplicationDates();
+		};
+
+		initialise().catch((error) => {
+			message.textContent = error instanceof Error ? error.message : 'Unable to load application dates.';
+			content.hidden = true;
+		});
+	}
+
+	function escapeHtml(value: unknown) {
+		return String(value)
+			.replaceAll('&', '&amp;')
+			.replaceAll('<', '&lt;')
+			.replaceAll('>', '&gt;')
+			.replaceAll('"', '&quot;')
+			.replaceAll("'", '&#039;');
+	}
+
+	function validHttpUrl(value: unknown) {
+		if (typeof value !== 'string') return null;
+		try {
+			const url = new URL(value);
+			return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+		} catch {
+			return null;
+		}
+	}
+</script>
