@@ -47,6 +47,9 @@ export const prerender = false;
             <button class="button button-primary" type="submit" id="login-button">
                 Sign in
             </button>
+            <button class="button" type="button" id="logout-button" hidden>
+                Log out
+            </button>
 
             <p id="login-message" role="status" aria-live="polite"></p>
         </form>
@@ -77,6 +80,8 @@ export const prerender = false;
     const emailInput = document.querySelector<HTMLInputElement>('#admin-email');
     const passwordInput = document.querySelector<HTMLInputElement>('#admin-password');
     const button = document.querySelector<HTMLButtonElement>('#login-button');
+    const logoutButton =
+        document.querySelector<HTMLButtonElement>('#logout-button');
     const message = document.querySelector<HTMLElement>('#login-message');
     const captchaContainer =
         document.querySelector<HTMLElement>('#captcha-container');
@@ -87,6 +92,7 @@ export const prerender = false;
         !emailInput ||
         !passwordInput ||
         !button ||
+        !logoutButton ||
         !message ||
         !captchaContainer
     ) {
@@ -139,6 +145,29 @@ export const prerender = false;
     } else {
         loadTurnstile();
 
+        void client.auth.getSession().then(({ data }) => {
+            logoutButton.hidden = !data.session;
+        });
+
+        logoutButton.addEventListener('click', async () => {
+            logoutButton.disabled = true;
+            message.textContent = 'Signing out...';
+
+            const { error } = await client.auth.signOut();
+
+            if (error) {
+                message.textContent = `Unable to sign out: ${error.message}`;
+                logoutButton.disabled = false;
+                return;
+            }
+
+            form.reset();
+            passwordInput.removeAttribute('aria-invalid');
+            logoutButton.hidden = true;
+            logoutButton.disabled = false;
+            message.textContent = 'You have been signed out.';
+        });
+
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
 
@@ -150,6 +179,7 @@ export const prerender = false;
 
             button.disabled = true;
             message.textContent = 'Signing in...';
+            passwordInput.removeAttribute('aria-invalid');
 
             try {
                 const { data, error } = await client.auth.signInWithPassword({
@@ -180,10 +210,26 @@ export const prerender = false;
 
                 window.location.replace('/admin/bursaries/');
             } catch (error) {
-                message.textContent =
-                    error instanceof Error
-                        ? error.message
-                        : 'Unable to sign in. Please try again.';
+                const authError = error as {
+                    code?: string;
+                    message?: string;
+                    status?: number;
+                };
+                const invalidCredentials =
+                    authError.code === 'invalid_credentials' ||
+                    authError.message?.toLowerCase() === 'invalid login credentials';
+
+                if (invalidCredentials) {
+                    passwordInput.setAttribute('aria-invalid', 'true');
+                    passwordInput.focus();
+                    message.textContent =
+                        'The email address or password is incorrect. Please try again.';
+                } else {
+                    message.textContent =
+                        error instanceof Error
+                            ? error.message
+                            : 'Unable to sign in. Please try again.';
+                }
 
                 captchaToken = undefined;
                 button.disabled = true;
