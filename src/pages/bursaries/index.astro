@@ -23,6 +23,7 @@ const bursaryResult = supabase
 		.select('*')
 		.eq('is_active', true)
 		.eq('review_status', 'approved')
+		.or(`closing_date.is.null,closing_date.gte.${new Date().toISOString().slice(0, 10)}`)
 		.order('closing_date', { ascending: true })
 	: { data: [], error: new Error('Supabase is not configured') };
 const bursaries = bursaryResult.data ?? [];
@@ -96,6 +97,7 @@ const qualificationLevels = [...qualificationSet].sort((a, b) => a.localeCompare
 						<div><dt>Study routes</dt><dd>{opportunity.qualification_levels ?? 'Confirm with provider'}</dd></div>
 						<div><dt>Last verified</dt><dd><time datetime={opportunity.last_verified}>{opportunity.last_verified ?? 'Unknown'}</time></dd></div>
 					</dl>
+					<a class="button button-primary" href={opportunity.source_url} target="_blank" rel="noreferrer">Check official information ↗</a>
 					{opportunity.application_url && <a class="text-link inline-link" href={opportunity.application_url} target="_blank" rel="noreferrer">Official application portal ↗</a>}
 				</article>
 			))}
@@ -136,6 +138,7 @@ const qualificationLevels = [...qualificationSet].sort((a, b) => a.localeCompare
 								<dd>{qualifications.length ? qualifications.join(', ') : 'Confirm with provider'}</dd>
 							</div>
 						</dl>
+						{bursary.source_url && <a class="button button-primary" href={bursary.source_url} target="_blank" rel="noreferrer">Check official information ↗</a>}
 						{bursary.application_url && <a class="text-link inline-link" href={bursary.application_url} target="_blank" rel="noreferrer">Official application portal ↗</a>}
 					</article>
 				);

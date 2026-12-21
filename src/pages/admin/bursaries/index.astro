@@ -73,6 +73,7 @@ export const prerender = false;
                 let query = supabase
                     .from('bursaries')
                     .select('*')
+                    .or(`closing_date.is.null,closing_date.gte.${getToday()}`)
                     .order('discovered_at', { ascending: false });
 
                 if (statusFilter.value !== 'all') {
@@ -103,6 +104,10 @@ export const prerender = false;
                 const applicationUrl = validHttpUrl(bursary.application_url);
                 const status = escapeHtml(bursary.review_status || 'pending');
                 const isActive = bursary.is_active !== false;
+                const closingDate =
+                    typeof bursary.closing_date === 'string'
+                        ? escapeHtml(bursary.closing_date)
+                        : '';
 
                 return `
                     <article class="funding-card">
@@ -110,17 +115,58 @@ export const prerender = false;
                         <h2>${title}</h2>
                         <p><strong>Status:</strong> ${status}</p>
                         <p><strong>Active:</strong> ${isActive ? 'Yes' : 'No'}</p>
+                        <label class="form-field" style="max-width: 260px;">
+                            <span>Closing date</span>
+                            <input
+                                type="date"
+                                value="${closingDate}"
+                                data-closing-date-input
+                                data-bursary-id="${escapeHtml(bursary.id)}"
+                            />
+                        </label>
+                        <button
+                            class="button"
+                            type="button"
+                            data-save-closing-date
+                            data-bursary-id="${escapeHtml(bursary.id)}"
+                        >Save closing date</button>
                         <dl class="funding-details">
                             <div>
                                 <dt>Closing date</dt>
-                                <dd>${escapeHtml(bursary.closing_date || 'Not provided')}</dd>
+                                <dd>${closingDate || 'Not provided'}</dd>
                             </div>
                             <div>
                                 <dt>Source</dt>
                                 <dd>${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">View source</a>` : 'Not provided'}</dd>
                             </div>
                         </dl>
-                        ${applicationUrl ? `<a class="button button-primary" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">Application page</a>` : ''}
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                            ${applicationUrl ? `<a class="button button-primary" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">Application page</a>` : '<span>Application page: Not provided</span>'}
+                            <button
+                                class="button"
+                                type="button"
+                                data-edit-application
+                                data-bursary-id="${escapeHtml(bursary.id)}"
+                            >Edit</button>
+                        </div>
+                        <div data-application-editor="${escapeHtml(bursary.id)}" hidden>
+                            <label class="form-field" style="margin-top:12px;">
+                                <span>Application URL</span>
+                                <input
+                                    type="url"
+                                    value="${applicationUrl ? escapeHtml(applicationUrl) : ''}"
+                                    data-application-url-input
+                                    data-bursary-id="${escapeHtml(bursary.id)}"
+                                    placeholder="https://example.com/apply"
+                                />
+                            </label>
+                            <button
+                                class="button button-primary"
+                                type="button"
+                                data-save-application
+                                data-bursary-id="${escapeHtml(bursary.id)}"
+                            >Save application page</button>
+                        </div>
                         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
                             ${bursary.review_status !== 'approved'
                                 ? `<button class="button button-primary" type="button" data-bursary-action="approved" data-bursary-id="${escapeHtml(bursary.id)}">Approve</button>`
@@ -135,6 +181,95 @@ export const prerender = false;
                     </article>
                 `;
                 }).join('');
+
+                list.querySelectorAll<HTMLButtonElement>('[data-edit-application]').forEach((button) => {
+                    button.addEventListener('click', () => {
+                        const id = button.dataset.bursaryId;
+                        const editor = Array.from(
+                            list.querySelectorAll<HTMLElement>('[data-application-editor]')
+                        ).find((element) =>
+                            element.dataset.applicationEditor === id
+                        );
+
+                        if (!editor) return;
+
+                        editor.hidden = !editor.hidden;
+                        button.textContent = editor.hidden ? 'Edit' : 'Cancel';
+                    });
+                });
+
+                list.querySelectorAll<HTMLButtonElement>('[data-save-application]').forEach((button) => {
+                    button.addEventListener('click', async () => {
+                        const id = button.dataset.bursaryId;
+                        if (!id) return;
+
+                        const urlInput = Array.from(
+                            list.querySelectorAll<HTMLInputElement>('[data-application-url-input]')
+                        ).find((input) => input.dataset.bursaryId === id);
+
+                        if (!urlInput) return;
+
+                        const applicationUrl =
+                            validHttpUrl(urlInput.value.trim());
+
+                        if (urlInput.value.trim() && !applicationUrl) {
+                            message.textContent =
+                                'Enter a valid HTTP or HTTPS application URL.';
+                            urlInput.focus();
+                            return;
+                        }
+
+                        button.disabled = true;
+                        message.textContent = 'Updating application page...';
+
+                        const { error: updateError } = await supabase
+                            .from('bursaries')
+                            .update({ application_url: applicationUrl })
+                            .eq('id', id);
+
+                        if (updateError) {
+                            message.textContent =
+                                `Could not update application page: ${updateError.message}`;
+                            button.disabled = false;
+                            return;
+                        }
+
+                        message.textContent = 'Bursary application page updated.';
+                        await loadBursaries();
+                    });
+                });
+
+                list.querySelectorAll<HTMLButtonElement>('[data-save-closing-date]').forEach((button) => {
+                    button.addEventListener('click', async () => {
+                        const id = button.dataset.bursaryId;
+                        if (!id) return;
+
+                        const dateInput = Array.from(
+                            list.querySelectorAll<HTMLInputElement>('[data-closing-date-input]')
+                        ).find((input) => input.dataset.bursaryId === id);
+
+                        if (!dateInput) return;
+
+                        button.disabled = true;
+                        message.textContent = 'Updating closing date...';
+
+                        const closingDate = dateInput.value || null;
+                        const { error: updateError } = await supabase
+                            .from('bursaries')
+                            .update({ closing_date: closingDate })
+                            .eq('id', id);
+
+                        if (updateError) {
+                            message.textContent =
+                                `Could not update closing date: ${updateError.message}`;
+                            button.disabled = false;
+                            return;
+                        }
+
+                        message.textContent = 'Bursary closing date updated.';
+                        await loadBursaries();
+                    });
+                });
 
                 list.querySelectorAll<HTMLButtonElement>('[data-bursary-action]').forEach((button) => {
                     button.addEventListener('click', async () => {
@@ -201,6 +336,14 @@ export const prerender = false;
             .replaceAll('>', '&gt;')
             .replaceAll('"', '&quot;')
             .replaceAll("'", '&#039;');
+    }
+
+    function getToday() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
     }
 
     function validHttpUrl(value: unknown) {

@@ -175,7 +175,9 @@ async function createExtractionTask(env, page) {
               },
               closing_date: {
                 type: ["string", "null"],
-                description: "Date in YYYY-MM-DD format.",
+                description:
+                  "Closing date exactly as stated, for example " +
+                  "2027-01-15, 15 January, or January.",
               },
             },
             required: [
@@ -212,6 +214,11 @@ async function createExtractionTask(env, page) {
     "opportunity. Extract the actual provider, title, eligibility, " +
     "application URL, funding details and closing date where " +
     "available. Do not invent or guess missing information. " +
+    "Preserve the stated closing date, even when it contains " +
+    "only a day and month or only a month. " +
+    "Do not include any opportunity whose closing date has already " +
+    "passed. Include opportunities closing today or later, and " +
+    "opportunities with no stated closing date. " +
     "Use null for unavailable individual values and empty arrays " +
     "when no applicable list is provided. Only include genuine " +
     "bursary or scholarship opportunities, not general articles, " +
@@ -401,20 +408,84 @@ function validHttpUrl(value) {
   }
 }
 
-function validDate(value) {
-  if (
-    typeof value !== "string" ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value)
-  ) {
-    return null;
-  }
-
-  const date = new Date(`${value}T00:00:00Z`);
+function validIsoDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const value =
+    `${year.toString().padStart(4, "0")}-` +
+    `${month.toString().padStart(2, "0")}-` +
+    `${day.toString().padStart(2, "0")}`;
 
   return !Number.isNaN(date.getTime()) &&
     date.toISOString().slice(0, 10) === value
       ? value
       : null;
+}
+
+function validDate(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const text = value.trim().replace(/(\d)(st|nd|rd|th)\b/gi, "$1");
+  const currentYear = new Date().getUTCFullYear();
+  const isoMatch = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    return validIsoDate(
+      Number(isoMatch[1]),
+      Number(isoMatch[2]),
+      Number(isoMatch[3])
+    );
+  }
+
+  const monthNames = [
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+  ];
+  const monthNumbers = new Map(
+    monthNames.flatMap((name, index) => [
+      [name, index + 1],
+      [name.slice(0, 3), index + 1],
+    ])
+  );
+  const monthToken = text
+    .toLowerCase()
+    .replace(/[,.]/g, "")
+    .split(/\s+/);
+  const monthIndex = monthToken.findIndex((part) =>
+    monthNumbers.has(part)
+  );
+
+  if (monthIndex === -1) {
+    const shortNumericDate = text.match(/^(\d{1,2})[/-](\d{1,2})$/);
+    return shortNumericDate
+      ? validIsoDate(
+          currentYear,
+          Number(shortNumericDate[2]),
+          Number(shortNumericDate[1])
+        )
+      : null;
+  }
+
+  const month = monthNumbers.get(monthToken[monthIndex]);
+  const yearToken = monthToken.find((part) => /^\d{4}$/.test(part));
+  const year = yearToken ? Number(yearToken) : currentYear;
+  const dayToken = monthToken.find((part) =>
+    /^\d{1,2}$/.test(part)
+  );
+
+  if (dayToken) {
+    return validIsoDate(year, month, Number(dayToken));
+  }
+
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return validIsoDate(year, month, lastDay);
+}
+
+function hasClosingDatePassed(value) {
+  if (!value) return false;
+
+  const today = new Date().toISOString().slice(0, 10);
+  return value < today;
 }
 
 function validAmount(value) {
@@ -449,6 +520,11 @@ async function insertExtractedBursaries(env, sourceUrl, items) {
 
     const title = item.title.trim();
     const normalisedTitle = title.toLowerCase();
+    const closingDate = validDate(item.closing_date);
+
+    if (hasClosingDatePassed(closingDate)) {
+      continue;
+    }
 
     if (existingTitles.has(normalisedTitle)) {
       duplicates++;
@@ -497,7 +573,7 @@ async function insertExtractedBursaries(env, sourceUrl, items) {
       amount_min: amountMin,
       amount_max: safeAmountMax,
       currency: "ZAR",
-      closing_date: validDate(item.closing_date),
+      closing_date: closingDate,
       discovered_at: new Date().toISOString(),
     });
   }
