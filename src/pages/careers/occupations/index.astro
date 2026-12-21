@@ -9,14 +9,29 @@ const supabase = createSupabaseClient(
 	env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || import.meta.env.PUBLIC_SUPABASE_URL,
 	env.SUPABASE_ANON_KEY || env.PUBLIC_SUPABASE_PUBLISHABLE_KEY || import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 );
+const requestedCategoryId = Astro.url.searchParams.get('category_id')?.trim() || '';
+const requestedIndustry = Astro.url.searchParams.get('industry')?.trim() || '';
+const careersQuery = supabase
+	? supabase
+		.from('careers')
+		.select('title,slug,short_description,career_level,category_id')
+		.eq('status','published')
+		.order('title')
+	: null;
+if (careersQuery && requestedCategoryId) {
+	careersQuery.eq('category_id', requestedCategoryId);
+}
 const [careerResult, categoryResult] = supabase
 	? await Promise.all([
-		supabase.from('careers').select('title,slug,short_description,career_level,category_id').eq('status','published').order('title'),
+		careersQuery,
 		supabase.from('career_categories').select('id,name,slug').eq('is_active',true).order('display_order'),
 	])
 	: [{ data: [] }, { data: [] }];
 const careers = careerResult.data ?? [];
 const categories = categoryResult.data ?? [];
+const categoryBySlug = categories.find((category) => category.slug === requestedIndustry);
+const selectedCategoryId = requestedCategoryId || categoryBySlug?.id || '';
+const selectedCategory = categories.find((category) => category.id === selectedCategoryId);
 const fallback = [
 	{ title:'Accountant', slug:'accountant', short_description:'Prepare and examine financial records, reports and systems.', category_id:null },
 	{ title:'Financial Analyst', slug:'financial-analyst', short_description:'Interpret financial data to support forecasts and decisions.', category_id:null },
@@ -25,7 +40,10 @@ const fallback = [
 	{ title:'Registered Nurse', slug:'registered-nurse', short_description:'Provide patient care, health education and clinical support.', category_id:null },
 	{ title:'Teacher', slug:'teacher', short_description:'Plan and deliver learning for learners in schools or other settings.', category_id:null },
 ];
-const displayedCareers = careers.length ? careers : fallback;
+const sourceCareers = careers.length ? careers : fallback;
+const displayedCareers = selectedCategoryId
+	? sourceCareers.filter((career) => String(career.category_id) === String(selectedCategoryId))
+	: sourceCareers;
 ---
 
 <Layout title="Explore Careers" description="Browse occupations, education requirements and practical career pathways.">
@@ -33,8 +51,11 @@ const displayedCareers = careers.length ? careers : fallback;
 		<header class="career-hero">
 			<div>
 				<p class="section-kicker">Occupation directory</p>
-				<h1>Explore careers.</h1>
-				<p>Search occupations and use the category filter to narrow your starting options.</p>
+				<h1>{selectedCategory ? `${selectedCategory.name} careers.` : 'Explore careers.'}</h1>
+				<p>{selectedCategory
+					? `Browse published occupations in ${selectedCategory.name}.`
+					: 'Search occupations and use the category filter to narrow your starting options.'
+				}</p>
 			</div>
 		</header>
 		<div class="career-search-panel">
@@ -46,13 +67,13 @@ const displayedCareers = careers.length ? careers : fallback;
 				<span>Industry</span>
 				<select id="occupation-industry">
 					<option value="">All industries</option>
-					{categories.map((category) => <option value={category.id}>{category.name}</option>)}
+					{categories.map((category) => <option value={category.id} selected={category.id === selectedCategoryId}>{category.name}</option>)}
 				</select>
 			</label>
 			<a class="button button-outline" href="/careers/courses/">Search by course</a>
 		</div>
 		<div class="career-feature-grid" id="occupation-grid">
-			{displayedCareers.map((career) => (
+			{displayedCareers.length ? displayedCareers.map((career) => (
 				<article class="career-feature-card" data-name={career.title.toLocaleLowerCase()} data-category={career.category_id || ''}>
 					<div>
 						<p class="section-kicker">Occupation</p>
@@ -61,7 +82,7 @@ const displayedCareers = careers.length ? careers : fallback;
 					</div>
 					<a class="button button-outline" href={`/careers/occupations/${career.slug}/`}>View career</a>
 				</article>
-		 ))}
+			)) : <p class="empty-state">No published occupations are available for this industry.</p>}
 		</div>
 	</section>
 </Layout>
@@ -78,5 +99,14 @@ const displayedCareers = careers.length ? careers : fallback;
 		});
 	};
 	search.addEventListener('input', filter);
-	industry.addEventListener('change', filter);
+	industry.addEventListener('change', () => {
+		const url = new URL(window.location.href);
+		url.searchParams.delete('industry');
+		if (industry.value) {
+			url.searchParams.set('category_id', industry.value);
+		} else {
+			url.searchParams.delete('category_id');
+		}
+		window.location.assign(url.toString());
+	});
 </script>

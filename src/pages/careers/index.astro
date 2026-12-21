@@ -103,7 +103,13 @@ const featuredCareers = careers.length ? careers.slice(0, 6) : fallbackCareers;
 			</div>
 			<div class="career-category-grid" id="career-category-grid">
 				{displayedCategories.map((category) => (
-					<a class="career-category-card" href={`/careers/occupations/?industry=${encodeURIComponent(category.slug)}`} data-category={category.slug}>
+					<a
+						class="career-category-card"
+						href={category.id
+							? `/careers/occupations/?category_id=${encodeURIComponent(category.id)}`
+							: `/careers/occupations/?industry=${encodeURIComponent(category.slug)}`}
+						data-category={category.slug}
+					>
 						{category.image && (
 							<img
 								class="career-category-image"
