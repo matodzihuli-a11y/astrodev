@@ -5,11 +5,13 @@ import '../styles/Style.css';
 interface Props {
 	title?: string;
 	description?: string;
+	robots?: string;
 }
 
 const {
 	title = 'EduGrind',
 	description = 'Explore South African study options, plan your next steps, and compare pathways with confidence.',
+	robots,
 } = Astro.props;
 
 const navItems = [
@@ -34,6 +36,7 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content={description} />
+		{robots && <meta name="robots" content={robots} />}
 		<meta name="theme-color" content="#ffffff" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
