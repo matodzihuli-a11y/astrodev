@@ -1,0 +1,131 @@
+---
+import Layout from '../../layouts/Layout.astro';
+---
+
+<Layout
+	title="HEI Institutions"
+	description="Choose between South African universities and TVET colleges, understand the difference, and browse official institution directories."
+>
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">Higher Education and Training</p>
+			<h1>Choose your HEI institution pathway</h1>
+			<p class="section-description">
+				Universities and TVET colleges are both post-school education routes, but
+				they differ in their main qualifications, learning style and career entry
+				pathways. Choose the route that best fits your goals.
+			</p>
+		</header>
+
+		<div class="tool-grid">
+			<article class="tool-card">
+				<p class="section-kicker">University</p>
+				<h2>Academic and professional study</h2>
+				<p>
+					Universities commonly offer higher certificates, diplomas, undergraduate
+					degrees and postgraduate study. Learning usually combines disciplinary
+					knowledge, theory, research and profession-specific practical work.
+				</p>
+				<ul class="career-detail-list">
+					<li>Choose this route when a career requires a degree or postgraduate study.</li>
+					<li>Typical pathways include degrees, advanced diplomas, honours, masters and doctorates.</li>
+					<li>Check APS, subjects, programme accreditation and professional-body requirements.</li>
+				</ul>
+				<a class="button button-primary" href="/universities/">Browse universities</a>
+			</article>
+
+			<article class="tool-card">
+				<p class="section-kicker">TVET college</p>
+				<h2>Technical and vocational study</h2>
+				<p>
+					Technical and Vocational Education and Training colleges focus on
+					occupation-linked, practical and technical skills. Programmes can include
+					NC(V) qualifications, report 191 qualifications, occupational programmes,
+					apprenticeships and trade preparation.
+				</p>
+				<ul class="career-detail-list">
+					<li>Choose this route for practical, technical or occupation-specific training.</li>
+					<li>Many programmes combine classroom learning with workshops or workplace experience.</li>
+					<li>Confirm the campus, qualification, accreditation, intake and trade-test route.</li>
+				</ul>
+				<a class="button button-primary" href="/tvet-colleges/">Browse TVET colleges</a>
+			</article>
+		</div>
+
+		<section class="career-section" aria-labelledby="institution-choice-title">
+			<div class="career-section-heading">
+				<div>
+					<p class="section-kicker">Not sure which route fits?</p>
+					<h2 id="institution-choice-title">Compare the main differences</h2>
+				</div>
+			</div>
+			<div class="tool-grid">
+				<article class="tool-card">
+					<h3>Main learning style</h3>
+					<p><strong>University:</strong> academic, theoretical and research-oriented, with practical work where the field requires it.</p>
+					<p><strong>TVET:</strong> technical and vocational, with a stronger emphasis on practical and workplace-ready skills.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Typical outcomes</h3>
+					<p><strong>University:</strong> diplomas, degrees and postgraduate qualifications.</p>
+					<p><strong>TVET:</strong> NC(V), NATED/report 191, occupational certificates, skills programmes and trade pathways.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Career fit</h3>
+					<p><strong>University:</strong> often required for regulated professional and research-oriented careers.</p>
+					<p><strong>TVET:</strong> often suited to artisan, technical, service, business and occupation-specific careers.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Before deciding</h3>
+					<p>Start with the career’s required qualification and registration route, then verify the exact programme, campus, entry requirements and funding with the institution.</p>
+				</article>
+			</div>
+		</section>
+
+		<section class="career-section" aria-labelledby="institution-tools-title">
+			<div class="career-section-heading">
+				<div>
+					<p class="section-kicker">Plan your next step</p>
+					<h2 id="institution-tools-title">Find courses and estimate study costs</h2>
+				</div>
+			</div>
+			<div class="tool-grid">
+				<article class="tool-card">
+					<p class="section-kicker">Course search</p>
+					<h2>Find a suitable programme</h2>
+					<p>
+						Search qualifications and institutions, compare entry routes, and
+						confirm current programme details on the official institution website.
+					</p>
+					<a class="button button-primary" href="/courses/">Find courses</a>
+				</article>
+				<article class="tool-card">
+					<p class="section-kicker">Cost planning</p>
+					<h2>Estimate your study budget</h2>
+					<p>
+						Plan tuition, accommodation, transport, meals, books and other study
+						costs before starting an application.
+					</p>
+					<a class="button button-primary" href="/study-costs/">Open study cost planner</a>
+				</article>
+			</div>
+		</section>
+
+		<div class="notice notice-info">
+			<strong>These routes can connect.</strong>
+			<span>
+				A TVET qualification can sometimes support entry or credit toward further
+				study, but this depends on the qualification, institution and programme.
+				Never assume automatic progression.
+			</span>
+		</div>
+
+		<p class="source-note">
+			Reference information:
+			<a href="https://www.dhet.gov.za/SitePages/Universities.aspx" target="_blank" rel="noreferrer">DHET university directory ↗</a>
+			and
+			<a href="https://www.dhet.gov.za/sitepages/tvetcolleges.aspx" target="_blank" rel="noreferrer">DHET TVET colleges information ↗</a>.
+			Always confirm current programmes, accreditation and admission rules with the institution.
+		</p>
+	</section>
+</Layout>

@@ -17,11 +17,8 @@ const {
 const navItems = [
 	{ label: 'Home', href: '/' },
 	{ label: 'APS Calculator', href: '/aps-calculator/' },
-	{ label: 'Find Courses', href: '/courses/' },
-	{ label: 'Universities', href: '/universities/' },
-	{ label: 'TVET Colleges', href: '/tvet-colleges/' },
+	{ label: 'HEI Institutions', href: '/hei-institutions/', group: ['universities', 'tvet-colleges', 'hei-institutions', 'courses', 'study-costs'] },
 	{ label: 'Bursaries', href: '/bursaries/' },
-	{ label: 'Study Costs', href: '/study-costs/' },
 	{ label: 'Career Guide', href: '/careers/' },
 	{ label: 'Application Dates', href: '/application-dates/' },
 ];
@@ -67,7 +64,7 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 
 				<nav class="main-nav" id="main-navigation" aria-label="Main navigation">
 					{navItems.map((item) => (
-						<a href={item.href} aria-current={currentPath === item.href.replace(/\/+$/, '') || item.href === '/' && currentPath === '/' ? 'page' : undefined}>
+						<a href={item.href} aria-current={currentPath === item.href.replace(/\/+$/, '') || item.group?.includes(currentPath.split('/')[1]) || item.href === '/' && currentPath === '/' ? 'page' : undefined}>
 							{item.label}
 						</a>
 					))}

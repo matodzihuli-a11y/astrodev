@@ -1,67 +1,362 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
+
 export const prerender = true;
 ---
 
-<Layout title="Career Interest Check" description="A short interest guide for discovering study areas and careers.">
+<Layout
+	title="Career Interest Assessment"
+	description="Complete a structured career-interest assessment and explore occupations matched to your interests, work values, preferred environment and readiness."
+>
 	<section class="career-page page-width">
 		<header class="career-hero">
 			<div>
-				<p class="section-kicker">Interest check</p>
-				<h1>What work sounds interesting?</h1>
-				<p>This is a simple reflection tool, not a test of ability or a guarantee of a career outcome.</p>
+				<p class="section-kicker">Career interest assessment</p>
+				<h1>Build a broader picture of your career interests.</h1>
+				<p>
+					Answer 24 short questions, then explore several career options matched
+					to your interests, work style, values and practical preferences. This is
+					guidance, not a test of ability or a guaranteed career outcome.
+				</p>
 			</div>
 		</header>
-		<section class="career-assessment">
-			<div class="career-assessment-progress"><span id="assessment-progress"></span></div>
-			<p class="section-kicker" id="assessment-step">Question 1 of 5</p>
-			<h2 id="assessment-question">Which activity would you most enjoy?</h2>
-			<div class="career-assessment-options" id="assessment-options"></div>
+
+		<section class="career-assessment" aria-labelledby="assessment-question">
+			<div id="assessment-intro">
+				<p class="section-kicker">About 8 minutes · 24 questions</p>
+				<h2 id="intro-title">First, add any practical preferences.</h2>
+				<p class="career-assessment-copy">
+					These details are optional. They help explain your recommendations and
+					are stored only on this device unless you choose to sync your result.
+				</p>
+				<div class="career-assessment-context">
+					<label class="form-field">
+						<span>Current education stage</span>
+						<select id="education-stage">
+							<option value="">Prefer not to say</option>
+							<option>Grade 9–11</option>
+							<option>Matric or equivalent</option>
+							<option>TVET or college student</option>
+							<option>University student</option>
+							<option>Working learner</option>
+							<option>Postgraduate</option>
+						</select>
+					</label>
+					<label class="form-field">
+						<span>Preferred learning route</span>
+						<select id="study-route">
+							<option value="">No preference</option>
+							<option>University</option>
+							<option>University of technology</option>
+							<option>TVET college</option>
+							<option>Apprenticeship or workplace learning</option>
+							<option>Flexible or distance learning</option>
+						</select>
+					</label>
+					<label class="form-field">
+						<span>Preferred work environment</span>
+						<select id="work-environment">
+							<option value="">No preference</option>
+							<option>Office or professional setting</option>
+							<option>Hospital, school or community</option>
+							<option>Laboratory or research setting</option>
+							<option>Workshop, construction site or field</option>
+							<option>Mixed or remote work</option>
+						</select>
+					</label>
+				</div>
+				<button class="button button-primary" id="start-assessment" type="button">
+					Start assessment
+				</button>
+			</div>
+
+			<div id="assessment-flow" hidden>
+				<div class="career-assessment-progress" aria-label="Assessment progress">
+					<span id="assessment-progress"></span>
+				</div>
+				<div class="career-assessment-step-row">
+					<p class="section-kicker" id="assessment-step"></p>
+					<button class="text-link" id="assessment-back" type="button">Back</button>
+				</div>
+				<p class="section-kicker" id="assessment-module"></p>
+				<h2 id="assessment-question"></h2>
+				<div class="career-assessment-options" id="assessment-options"></div>
+			</div>
+
+			<div id="assessment-results" hidden>
+				<p class="section-kicker">Your result profile</p>
+				<h2 id="assessment-result-title"></h2>
+				<p id="assessment-result-summary" class="career-assessment-copy"></p>
+				<div id="assessment-confidence" class="career-assessment-confidence"></div>
+				<div id="assessment-profile" class="career-assessment-profile"></div>
+				<h3>Careers worth researching</h3>
+				<div id="assessment-careers" class="career-feature-grid"></div>
+				<p id="assessment-status" role="status" aria-live="polite"></p>
+				<div id="assessment-captcha"></div>
+				<div class="button-row">
+					<button class="button button-primary" id="save-assessment" type="button">
+						Save result to my account
+					</button>
+					<button class="button button-outline" id="restart-assessment" type="button">
+						Retake assessment
+					</button>
+					<a class="button button-outline" href="/careers/my-plan/">Open my career plan</a>
+				</div>
+				<p class="career-verification-note">
+					<strong>Guidance only:</strong> These suggestions are a starting point for
+					research. Confirm subject, admission, accreditation and registration
+					requirements with official institutions and professional bodies.
+				</p>
+			</div>
 		</section>
 	</section>
 </Layout>
 
 <script>
-	const questions = [
-		['Which activity would you most enjoy?', [['Analysing financial information','business'],['Solving technical problems','technology'],['Helping people','healthcare'],['Creating and communicating ideas','creative']]],
-		['Which school topic feels most natural?', [['Mathematics and science','technology'],['Business and Economics','business'],['Languages and social topics','creative'],['Life sciences and wellbeing','healthcare']]],
-		['What would you enjoy doing in a team?', [['Building a system or solution','technology'],['Improving an organisation','business'],['Supporting a community','healthcare'],['Making or presenting something','creative']]],
-		['Which setting appeals most?', [['A laboratory or technical site','technology'],['A school or community programme','education'],['An office or professional service','business'],['A farm or outdoor environment','environment']]],
-		['How do you prefer to solve problems?', [['With logic and data','technology'],['Through planning and organisation','business'],['By caring for people','healthcare'],['Through design and communication','creative']]],
-	];
-	let current = 0;
-	const scores = {};
-	const step = document.querySelector('#assessment-step');
-	const question = document.querySelector('#assessment-question');
-	const options = document.querySelector('#assessment-options');
-	const progress = document.querySelector('#assessment-progress');
+	import { supabase } from '../../../lib/supabase';
+	import { getEduGrindGuest } from '../../../lib/anonymous-auth';
+	import {
+		ASSESSMENT_VERSION,
+		DIMENSION_LABELS,
+		matchCareers,
+		questions,
+		scaleOptions,
+		scoreAssessment,
+		type CareerMatch,
+		type Dimension,
+	} from '../../../lib/career-assessment';
 
-	const render = () => {
-		if (current >= questions.length) {
-			const top = Object.entries(scores).sort((a,b) => b[1]-a[1])[0]?.[0] || 'business';
-			const labels = {business:'Business and Management',technology:'Information Technology or Engineering',healthcare:'Healthcare',creative:'Creative and Media',education:'Education',environment:'Agriculture and Environment'};
-			step.textContent = 'Your suggested starting areas';
-			question.textContent = `Explore ${labels[top]}`;
-			progress.style.width = '100%';
-			options.innerHTML = `<p class=\"career-assessment-copy\">This result highlights areas to research. Your interests do not determine your ability or final career choice.</p><div class=\"button-row\"><a class=\"button button-primary\" href=\"/careers/occupations/\">Explore occupations</a><a class=\"button button-outline\" href=\"/careers/courses/\">Explore qualifications</a></div>`;
-			return;
-		}
+	const intro = document.querySelector<HTMLElement>('#assessment-intro');
+	const flow = document.querySelector<HTMLElement>('#assessment-flow');
+	const results = document.querySelector<HTMLElement>('#assessment-results');
+	const step = document.querySelector<HTMLElement>('#assessment-step');
+	const moduleLabel = document.querySelector<HTMLElement>('#assessment-module');
+	const question = document.querySelector<HTMLElement>('#assessment-question');
+	const options = document.querySelector<HTMLElement>('#assessment-options');
+	const progress = document.querySelector<HTMLElement>('#assessment-progress');
+	const back = document.querySelector<HTMLButtonElement>('#assessment-back');
+	const captchaContainer = document.querySelector<HTMLElement>('#assessment-captcha');
+	const status = document.querySelector<HTMLElement>('#assessment-status');
+	const captchaSiteKey = import.meta.env.PUBLIC_SUPABASE_CAPTCHA_SITE_KEY;
+
+	const educationStage = document.querySelector<HTMLSelectElement>('#education-stage');
+	const studyRoute = document.querySelector<HTMLSelectElement>('#study-route');
+	const workEnvironment = document.querySelector<HTMLSelectElement>('#work-environment');
+
+	let current = 0;
+	let answers: Record<string, number> = {};
+	let constraints: Record<string, string> = {};
+	let latestMatches: CareerMatch[] = [];
+	let latestScores: Record<Dimension, number> | null = null;
+	let latestConfidence = 0;
+	let captchaToken: string | undefined;
+	let captchaWidgetId: string | undefined;
+
+	if (
+		!intro || !flow || !results || !step || !moduleLabel || !question ||
+		!options || !progress || !back || !captchaContainer || !status ||
+		!educationStage || !studyRoute || !workEnvironment
+	) {
+		throw new Error('Career assessment elements are missing.');
+	}
+
+	function escapeHtml(value: unknown) {
+		return String(value)
+			.replaceAll('&', '&amp;')
+			.replaceAll('<', '&lt;')
+			.replaceAll('>', '&gt;')
+			.replaceAll('"', '&quot;')
+			.replaceAll("'", '&#039;');
+	}
+
+	function renderQuestion() {
+		const item = questions[current];
 		step.textContent = `Question ${current + 1} of ${questions.length}`;
-		question.textContent = questions[current][0];
-		progress.style.width = `${((current) / questions.length) * 100}%`;
+		moduleLabel.textContent = `${item.module} · Choose the response that best fits you`;
+		question.textContent = item.prompt;
+		progress.style.width = `${(current / questions.length) * 100}%`;
+		back.disabled = current === 0;
 		options.replaceChildren();
-		questions[current][1].forEach(([label, value]) => {
+
+		scaleOptions.forEach((option) => {
 			const button = document.createElement('button');
 			button.type = 'button';
-			button.className = 'career-assessment-option';
-			button.textContent = label;
+			button.className = `career-assessment-option${answers[item.id] === option.value ? ' is-selected' : ''}`;
+			button.innerHTML = `<span>${escapeHtml(option.label)}</span><small>${option.value} of 5</small>`;
 			button.addEventListener('click', () => {
-				scores[value] = (scores[value] || 0) + 1;
-				current += 1;
-				render();
+				answers[item.id] = option.value;
+				if (current < questions.length - 1) {
+					current += 1;
+					renderQuestion();
+				} else {
+					void showResults();
+				}
 			});
 			options.append(button);
 		});
-	};
-	render();
+	}
+
+	async function showResults() {
+		flow.hidden = true;
+		results.hidden = false;
+		progress.style.width = '100%';
+
+		const scored = scoreAssessment(answers);
+		latestScores = scored.scores;
+		latestConfidence = scored.confidence;
+		const leading = scored.ordered.slice(0, 3).map(([dimension]) =>
+			DIMENSION_LABELS[dimension as Dimension].toLowerCase()
+		);
+
+		document.querySelector<HTMLElement>('#assessment-result-title')!.textContent =
+			`Your strongest pattern is ${leading[0]}.`;
+		document.querySelector<HTMLElement>('#assessment-result-summary')!.textContent =
+			`You also showed strong interest in ${leading[1]} and ${leading[2]}. Use the careers below as research starting points, then compare the qualification routes with your preferences.`;
+		document.querySelector<HTMLElement>('#assessment-confidence')!.innerHTML =
+			`<strong>${scored.confidence}% profile confidence</strong><span>${scored.confidence >= 70 ? 'A clear multi-dimensional pattern' : 'Consider retaking after exploring more options'}</span>`;
+
+		const profile = document.querySelector<HTMLElement>('#assessment-profile')!;
+		profile.innerHTML = scored.ordered.map(([dimension, value]) => `
+			<div class="career-assessment-score">
+				<span>${escapeHtml(DIMENSION_LABELS[dimension as Dimension])}</span>
+				<strong>${value}</strong>
+				<div><span style="width:${value}%"></span></div>
+			</div>
+		`).join('');
+
+		let careers = [];
+		if (supabase) {
+			const { data, error } = await supabase
+				.from('careers')
+				.select('id,title,slug,short_description,category_id,career_categories(name,slug)')
+				.eq('status', 'published')
+				.order('title')
+				.limit(250);
+			if (!error) careers = data || [];
+		}
+
+		latestMatches = matchCareers(careers, scored.scores);
+		const careerContainer = document.querySelector<HTMLElement>('#assessment-careers')!;
+		careerContainer.innerHTML = latestMatches.length
+			? latestMatches.map((career, index) => `
+				<article class="career-feature-card">
+					<div>
+						<p class="section-kicker">Match ${index + 1} · ${career.matchScore}%</p>
+						<h3>${escapeHtml(career.title)}</h3>
+						<p>${escapeHtml(career.short_description || 'Review the occupation and its study pathway.')}</p>
+						<ul class="career-detail-list">${career.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
+					</div>
+					<a class="button button-outline" href="/careers/occupations/${encodeURIComponent(career.slug)}/">View career</a>
+				</article>
+			`).join('')
+			: '<p class="empty-state">Career data is temporarily unavailable. Browse the occupation directory to continue researching.</p>';
+
+		localStorage.setItem('edugrind-career-assessment', JSON.stringify({
+			version: ASSESSMENT_VERSION,
+			answers,
+			constraints,
+			scores: scored.scores,
+			confidence: scored.confidence,
+			recommendations: latestMatches.map((career) => ({
+				careerId: career.id,
+				slug: career.slug,
+				matchScore: career.matchScore,
+			})),
+			completedAt: new Date().toISOString(),
+		}));
+	}
+
+	function loadTurnstile() {
+		if (!captchaSiteKey || !supabase || captchaWidgetId) return;
+		const script = document.createElement('script');
+		script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+		script.async = true;
+		script.onload = () => {
+			captchaWidgetId = window.turnstile.render(captchaContainer, {
+				sitekey: captchaSiteKey,
+				callback: (token: string) => { captchaToken = token; },
+				'expired-callback': () => { captchaToken = undefined; },
+			});
+		};
+		document.head.append(script);
+	}
+
+	document.querySelector<HTMLButtonElement>('#start-assessment')?.addEventListener('click', () => {
+		constraints = {
+			educationStage: educationStage.value,
+			studyRoute: studyRoute.value,
+			workEnvironment: workEnvironment.value,
+		};
+		intro.hidden = true;
+		flow.hidden = false;
+		renderQuestion();
+	});
+
+	back.addEventListener('click', () => {
+		if (current > 0) {
+			current -= 1;
+			renderQuestion();
+		}
+	});
+
+	document.querySelector<HTMLButtonElement>('#restart-assessment')?.addEventListener('click', () => {
+		current = 0;
+		answers = {};
+		latestMatches = [];
+		results.hidden = true;
+		flow.hidden = false;
+		renderQuestion();
+		window.scrollTo({ top: flow.offsetTop - 24, behavior: 'smooth' });
+	});
+
+	document.querySelector<HTMLButtonElement>('#save-assessment')?.addEventListener('click', async (event) => {
+		const button = event.currentTarget as HTMLButtonElement;
+		if (!supabase || !latestScores) {
+			status.textContent = 'Your result is saved on this device.';
+			return;
+		}
+		if (!captchaToken && captchaSiteKey) {
+			loadTurnstile();
+			status.textContent = 'Complete the security check, then select Save again.';
+			return;
+		}
+
+		button.disabled = true;
+		status.textContent = 'Saving your assessment...';
+		try {
+			const user = await getEduGrindGuest(captchaToken);
+			const { data, error } = await supabase
+				.from('student_career_assessments')
+				.insert({
+					student_id: user.id,
+					assessment_version: ASSESSMENT_VERSION,
+					answers,
+					constraints,
+					profile_scores: latestScores,
+					confidence_score: latestConfidence,
+				})
+				.select('id')
+				.single();
+			if (error) throw error;
+
+			const { error: recommendationError } = await supabase
+				.from('student_career_recommendations')
+				.insert(latestMatches.map((career, index) => ({
+					assessment_id: data.id,
+					career_id: career.id,
+					rank: index + 1,
+					match_score: career.matchScore,
+					reasons: career.reasons,
+				})));
+			if (recommendationError) throw recommendationError;
+
+			status.textContent = 'Assessment and career recommendations saved.';
+			button.textContent = 'Result saved';
+		} catch (error) {
+			status.textContent = error instanceof Error
+				? `Could not sync your result: ${error.message}`
+				: 'Could not sync your result. It remains saved on this device.';
+			button.disabled = false;
+		}
+	});
 </script>

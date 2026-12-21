@@ -1,8 +1,9 @@
-const CACHE_NAME = 'edugrind-shell-v2';
+const CACHE_NAME = 'edugrind-shell-v3';
 const PAGE_ROUTES = [
 	'/',
 	'/aps-calculator/',
 	'/courses/',
+	'/hei-institutions/',
 	'/universities/',
 	'/tvet-colleges/',
 	'/bursaries/',
