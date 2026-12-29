@@ -1,0 +1,95 @@
+---
+import Layout from '../../layouts/Layout.astro';
+
+export const prerender = false;
+---
+
+<Layout
+	title="Administration"
+	description="Choose the EduGrind content queue to review."
+	robots="noindex, nofollow"
+>
+	<section class="tool-page page-width">
+		<header class="tool-page-header">
+			<p class="section-kicker">EduGrind Administration</p>
+			<h1>Choose a review queue</h1>
+			<p class="section-description">
+				Select the discovered opportunities you want to review and approve.
+			</p>
+		</header>
+
+		<p id="admin-message" role="status" aria-live="polite">
+			Checking administrator access...
+		</p>
+
+		<div id="admin-navigation" class="funding-grid" hidden>
+			<article class="funding-card">
+				<p class="section-kicker">Funding opportunities</p>
+				<h2>Review bursaries</h2>
+				<p>
+					Review discovered bursaries, update details, and approve items for
+					the public bursaries page.
+				</p>
+				<a class="button button-primary" href="/admin/bursaries/">
+					Open bursary review
+				</a>
+			</article>
+
+			<article class="funding-card">
+				<p class="section-kicker">Early-career opportunities</p>
+				<h2>Review starter jobs</h2>
+				<p>
+					Review discovered starter jobs and approve suitable listings for
+					the public jobs page.
+				</p>
+				<a class="button button-primary" href="/admin/starter-jobs/">
+					Open starter job review
+				</a>
+			</article>
+		</div>
+	</section>
+</Layout>
+
+<script>
+	import { supabase } from '../../lib/supabase';
+
+	const message = document.querySelector<HTMLElement>('#admin-message');
+	const navigation = document.querySelector<HTMLElement>('#admin-navigation');
+
+	if (!message || !navigation) {
+		throw new Error('Administration navigation elements are missing.');
+	}
+
+	if (!supabase) {
+		message.textContent = 'Supabase is not configured.';
+	} else {
+		const initialise = async () => {
+			const { data: sessionData, error: sessionError } =
+				await supabase.auth.getSession();
+
+			if (sessionError || !sessionData.session) {
+				window.location.replace('/admin/login/');
+				return;
+			}
+
+			const { data: isAdmin, error: adminError } =
+				await supabase.rpc('is_app_admin');
+
+			if (adminError || isAdmin !== true) {
+				await supabase.auth.signOut();
+				window.location.replace('/admin/login/');
+				return;
+			}
+
+			message.hidden = true;
+			navigation.hidden = false;
+		};
+
+		initialise().catch((error) => {
+			message.textContent =
+				error instanceof Error
+					? error.message
+					: 'Unable to verify administrator access.';
+		});
+	}
+</script>

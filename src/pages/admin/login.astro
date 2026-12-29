@@ -146,8 +146,15 @@ export const prerender = false;
     } else {
         loadTurnstile();
 
-        void client.auth.getSession().then(({ data }) => {
+        void client.auth.getSession().then(async ({ data }) => {
             logoutButton.hidden = !data.session;
+
+            if (data.session) {
+                const { data: isAdmin } = await client.rpc('is_app_admin');
+                if (isAdmin === true) {
+                    window.location.replace('/admin/');
+                }
+            }
         });
 
         logoutButton.addEventListener('click', async () => {
@@ -209,7 +216,7 @@ export const prerender = false;
                     );
                 }
 
-                window.location.replace('/admin/bursaries/');
+                window.location.replace('/admin/');
             } catch (error) {
                 const authError = error as {
                     code?: string;
