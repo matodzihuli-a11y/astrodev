@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "edugrind-jobs-discovery",
+  "main": "index.js",
+  "compatibility_date": "2026-12-29",
+  "triggers": {
+    "crons": [
+      "0 5 * * *",
+      "*/10 * * * *"
+    ]
+  }
+}

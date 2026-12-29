@@ -19,6 +19,7 @@ const navItems = [
 	{ label: 'APS Calculator', href: '/aps-calculator/' },
 	{ label: 'HEI Institutions', href: '/hei-institutions/', group: ['universities', 'tvet-colleges', 'hei-institutions', 'courses', 'study-costs'] },
 	{ label: 'Bursaries', href: '/bursaries/' },
+	{ label: 'Starter Jobs', href: '/starter-jobs/' },
 	{ label: 'Career Guide', href: '/careers/' },
 	{ label: 'Application Dates', href: '/application-dates/' },
 ];
@@ -68,6 +69,9 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 							{item.label}
 						</a>
 					))}
+					<button class="main-nav-logout" id="admin-logout-button" type="button" hidden>
+						Log out
+					</button>
 				</nav>
 
 				<div class="header-actions">
@@ -113,13 +117,17 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 		</footer>
 
 		<script>
+			import { supabase } from '../lib/supabase';
+
 			const themeToggle = document.querySelector('.theme-toggle');
 			const themeLabel = document.querySelector('[data-theme-label]');
 			const menuToggle = document.querySelector('.menu-toggle');
 			const mainNavigation = document.querySelector('#main-navigation');
 			const themeColor = document.querySelector('meta[name="theme-color"]');
+			const adminLogoutButton =
+				document.querySelector<HTMLButtonElement>('#admin-logout-button');
 
-			if (!themeToggle || !themeLabel || !menuToggle || !mainNavigation || !themeColor) {
+			if (!themeToggle || !themeLabel || !menuToggle || !mainNavigation || !themeColor || !adminLogoutButton) {
 				throw new Error('Required layout controls are missing.');
 			}
 
@@ -164,6 +172,41 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 					menuToggle.setAttribute('aria-label', 'Open navigation menu');
 					mainNavigation.dataset.open = 'false';
 				}
+			});
+
+			const syncAdminLogout = async () => {
+				if (!supabase) {
+					adminLogoutButton.hidden = true;
+					return;
+				}
+
+				const { data: sessionData } = await supabase.auth.getSession();
+				if (!sessionData.session || sessionData.session.user.is_anonymous) {
+					adminLogoutButton.hidden = true;
+					return;
+				}
+
+				const { data: isAdmin, error } = await supabase.rpc('is_app_admin');
+				adminLogoutButton.hidden = Boolean(error) || isAdmin !== true;
+			};
+
+			adminLogoutButton.addEventListener('click', async () => {
+				if (!supabase) return;
+
+				adminLogoutButton.disabled = true;
+				const { error } = await supabase.auth.signOut();
+				if (error) {
+					adminLogoutButton.disabled = false;
+					console.error('Could not sign out.', error);
+					return;
+				}
+
+				window.location.replace('/admin/login/');
+			});
+
+			void syncAdminLogout();
+			supabase?.auth.onAuthStateChange(() => {
+				void syncAdminLogout();
 			});
 
 			if (import.meta.env.PROD && 'serviceWorker' in navigator) {

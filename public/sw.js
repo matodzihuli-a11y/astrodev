@@ -7,6 +7,7 @@ const PAGE_ROUTES = [
 	'/universities/',
 	'/tvet-colleges/',
 	'/bursaries/',
+	'/starter-jobs/',
 	'/study-costs/',
 	'/careers/',
 	'/application-dates/',

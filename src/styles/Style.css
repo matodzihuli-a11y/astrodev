@@ -175,7 +175,8 @@ input:focus-visible {
 }
 
 .main-nav a,
-.theme-toggle {
+.theme-toggle,
+.main-nav-logout {
 	color: var(--muted);
 	font-size: 13px;
 	font-weight: 600;
@@ -184,8 +185,24 @@ input:focus-visible {
 }
 
 .main-nav a:hover,
-.theme-toggle:hover {
+.theme-toggle:hover,
+.main-nav-logout:hover {
 	color: var(--brand);
+}
+
+.main-nav-logout {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	font-family: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.main-nav-logout:disabled {
+	opacity: 0.6;
+	cursor: wait;
 }
 
 .theme-toggle {
@@ -1092,7 +1109,8 @@ h3 {
 	gap: clamp(7px, 1vw, 13px);
 }
 
-.main-nav a {
+.main-nav a,
+.main-nav-logout {
 	font-size: 11px;
 	white-space: nowrap;
 }
@@ -3074,10 +3092,12 @@ h3 {
 		box-shadow: var(--shadow);
 	}
 
-	.main-nav[data-open='true'] a {
+	.main-nav[data-open='true'] a,
+	.main-nav[data-open='true'] .main-nav-logout {
 		padding: 12px;
 		border-radius: 8px;
 		font-size: 13px;
+		text-align: left;
 	}
 
 	.main-nav[data-open='true'] a:hover {

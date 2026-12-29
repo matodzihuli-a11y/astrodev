@@ -14,7 +14,8 @@
     "astro": "cross-env NAPI_RS_FORCE_WASI=true astro",
     "generate-types": "cf workers types",
     "deploy": "cf deploy",
-    "deploy:bursary": "wrangler deploy --config workers/bursary-discovery/wrangler.jsonc"
+    "deploy:bursary": "wrangler deploy --config workers/bursary-discovery/wrangler.jsonc",
+    "deploy:jobs": "wrangler deploy --config workers/jobs-discovery/wrangler.jsonc"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
