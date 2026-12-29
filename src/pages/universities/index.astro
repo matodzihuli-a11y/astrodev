@@ -21,14 +21,25 @@ const universities = universityResult.data ?? [];
 const error = universityResult.error;
 
 const provinces = [...new Set(universities.map((institution) => institution.province).filter(Boolean))].sort();
+const universitySchema = {
+	'@type': 'ItemList',
+	name: 'South African universities',
+	numberOfItems: universities.length,
+	itemListElement: universities.slice(0, 100).map((university, index) => ({
+		'@type': 'ListItem',
+		position: index + 1,
+		name: university.name,
+		url: university.website || university.source_url,
+	})),
+};
 ---
 
-<Layout title="Public Universities" description="Search South African public universities by name and province, then visit their official websites.">
+<Layout title="South African Universities" description="Browse South African public and private universities by name and province, compare options and visit official admissions and programme websites." schema={universitySchema}>
 	<section class="tool-page page-width">
 		<header class="tool-page-header">
 			<p class="section-kicker">Institution directory · University</p>
-			<h1>Explore public and Private universities</h1>
-			<p class="section-description">Search the currently sourced directory, compare up to three options, and follow official links for admissions and programme information.</p>
+			<h1>South African universities</h1>
+			<p class="section-description">Browse public and private universities by province, compare institutions, and follow official links for APS requirements, courses and admissions.</p>
 		</header>
 		<div class="notice notice-info">
 			<strong>Always check the institution's own website.</strong>
@@ -71,6 +82,24 @@ const provinces = [...new Set(universities.map((institution) => institution.prov
 		<p class="form-status" id="directory-status" role="status" aria-live="polite"></p>
 		{error && <p class="notice notice-warning">Supabase data could not be loaded. Please try again later.</p>}
 		<p class="source-note">Institution records are correct at the time of loading. Verify programme and admission details on the institution's official website.</p>
+		<section class="career-section">
+			<div class="career-section-heading">
+				<div>
+					<p class="section-kicker">Choose a university with confidence</p>
+					<h2>How to research South African university requirements</h2>
+				</div>
+			</div>
+			<div class="tool-grid">
+				<article class="tool-card">
+					<h3>Check your APS score</h3>
+					<p>Start with the <a href="/aps-calculator/">APS calculator</a>, then compare your marks with the institution's latest course requirements.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Find funding before applying</h3>
+					<p>Review the latest <a href="/bursaries/">bursaries and study funding opportunities</a> and verify every eligibility rule with the provider.</p>
+				</article>
+			</div>
+		</section>
 	</section>
 </Layout>
 

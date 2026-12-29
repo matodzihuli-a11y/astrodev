@@ -25,16 +25,28 @@ const jobTypes = [...new Set(jobs.map((job) => job.job_type).filter(Boolean))].s
 const locations = [...new Set(jobs.map((job) =>
 	job.is_remote ? 'Remote from South Africa' : job.location || job.country
 ).filter(Boolean))].sort();
+const jobsSchema = {
+	'@type': 'ItemList',
+	name: 'South African entry-level jobs and graduate opportunities',
+	numberOfItems: jobs.length,
+	itemListElement: jobs.slice(0, 100).map((job, index) => ({
+		'@type': 'ListItem',
+		position: index + 1,
+		name: job.title,
+		url: job.application_url || job.source_url,
+	})),
+};
 ---
 
 <Layout
-	title="Starter Jobs"
-	description="Find current South African and South Africa-eligible remote entry-level jobs, graduate roles, student jobs, learnerships and apprenticeships."
+	title="Entry-Level Jobs South Africa | Starter Jobs & Learnerships"
+	description="Find current South African entry-level jobs, no-experience jobs, graduate programmes, student jobs, learnerships and apprenticeships with closing dates."
+	schema={jobsSchema}
 >
 	<section class="tool-page page-width">
 		<header class="tool-page-header">
 			<p class="section-kicker">No experience · Early career</p>
-			<h1>Starter jobs</h1>
+			<h1>Entry-level jobs in South Africa</h1>
 			<p class="section-description">
 				Find jobs in South Africa and remote roles that explicitly accept South
 				African applicants, with a future closing date and an explicit graduate,
@@ -155,6 +167,24 @@ const locations = [...new Set(jobs.map((job) =>
 				Starter jobs could not be loaded. Please try again later.
 			</p>
 		)}
+		<section class="career-section">
+			<div class="career-section-heading">
+				<div>
+					<p class="section-kicker">Starter job search guide</p>
+					<h2>Find jobs with no experience or graduate entry requirements</h2>
+				</div>
+			</div>
+			<div class="tool-grid">
+				<article class="tool-card">
+					<h3>Look beyond job title keywords</h3>
+					<p>Search for graduate programmes, learnerships, internships, apprenticeships and jobs that explicitly state no experience is required.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Verify the opportunity</h3>
+					<p>Check the employer's official page for location, remote eligibility, qualification requirements and closing date. A verified qualification can be planned through our <a href="/courses/">course search</a>.</p>
+				</article>
+			</div>
+		</section>
 	</section>
 </Layout>
 

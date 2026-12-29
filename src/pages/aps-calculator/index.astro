@@ -91,14 +91,26 @@ databaseMethods.sort((a, b) => {
 	}
 	return a.name.localeCompare(b.name);
 });
+const apsSchema = {
+	'@type': 'SoftwareApplication',
+	name: 'EduGrind APS Calculator',
+	applicationCategory: 'EducationalApplication',
+	operatingSystem: 'Web',
+	description: 'Calculate an indicative South African university APS score using published institutional scoring methods.',
+	offers: {
+		'@type': 'Offer',
+		price: '0',
+		priceCurrency: 'ZAR',
+	},
+};
 ---
 
-<Layout title="APS Calculator" description="Calculate an indicative APS using published university and standard NSC scoring methods.">
+<Layout title="APS Calculator | Calculate Your South African University APS Score" description="Calculate your APS score using published South African university and NSC scoring methods, then check course-specific admission requirements." schema={apsSchema}>
 	<section class="tool-page page-width">
 		<header class="tool-page-header">
 			<p class="section-kicker">Study planning · Calculator</p>
-			<h1>Calculate your APS</h1>
-			<p class="section-description">Choose an institution to apply its published scoring summary before adding marks.</p>
+			<h1>APS calculator for South African universities</h1>
+			<p class="section-description">Calculate an indicative APS score from your matric marks, choose a university scoring method, and check the published admission source.</p>
 		</header>
 
 		<div class="tool-card">
@@ -211,6 +223,25 @@ databaseMethods.sort((a, b) => {
 			<strong>Past-publication disclaimer</strong>
 			<span>APS scores and methods can change. This calculator uses methods and published information available in previously published pages and past admissions data; it does not claim to provide current 2027 or later rules. Always verify the latest prospectus and course entry requirements with the institution.</span>
 		</div>
+
+		<section class="career-section" aria-labelledby="aps-guide-title">
+			<div class="career-section-heading">
+				<div>
+					<p class="section-kicker">APS score guide</p>
+					<h2 id="aps-guide-title">What is an APS score?</h2>
+				</div>
+			</div>
+			<div class="tool-grid">
+				<article class="tool-card">
+					<h3>Admission Point Score explained</h3>
+					<p>An APS score converts school subject percentages into points used by many South African universities. Each institution can count different subjects and apply its own score bands.</p>
+				</article>
+				<article class="tool-card">
+					<h3>Use your APS as a starting point</h3>
+					<p>After calculating your score, <a href="/universities/">research universities</a> and confirm the latest course-specific APS, subject, faculty and application requirements on the official website.</p>
+				</article>
+			</div>
+		</section>
 
 	</section>
 </Layout>

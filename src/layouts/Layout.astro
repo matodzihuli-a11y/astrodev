@@ -6,12 +6,14 @@ interface Props {
 	title?: string;
 	description?: string;
 	robots?: string;
+	schema?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 const {
 	title = 'EduGrind',
 	description = 'Explore South African study options, plan your next steps, and compare pathways with confidence.',
 	robots,
+	schema = [],
 } = Astro.props;
 
 const navItems = [
@@ -25,7 +27,58 @@ const navItems = [
 ];
 
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
-const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
+const pageTitle = title === 'EduGrind'
+	? 'EduGrind | Universities, APS Calculator, Bursaries and Entry-Level Jobs'
+	: `${title} | EduGrind`;
+const canonicalUrl = new URL(Astro.url.pathname, Astro.url.origin).href;
+const socialImage = new URL('/icons/edugrind-512.png', Astro.url.origin).href;
+const pageLabel = title === 'EduGrind'
+	? 'EduGrind: South African study and career opportunities'
+	: title;
+const routeParts = Astro.url.pathname.split('/').filter(Boolean);
+const breadcrumbItems = [
+	{ '@type': 'ListItem', position: 1, name: 'Home', item: Astro.url.origin },
+	...routeParts.map((part, index) => ({
+		'@type': 'ListItem',
+		position: index + 2,
+		name: part.split('-').map((word) => word[0].toUpperCase() + word.slice(1)).join(' '),
+		item: new URL(`/${routeParts.slice(0, index + 1).join('/')}/`, Astro.url.origin).href,
+	})),
+];
+const baseSchema = {
+	'@context': 'https://schema.org',
+	'@graph': [
+		{
+			'@type': 'Organization',
+			'@id': `${Astro.url.origin}/#organization`,
+			name: 'EduGrind',
+			url: Astro.url.origin,
+			logo: new URL('/icons/edugrind-512.png', Astro.url.origin).href,
+		},
+		{
+			'@type': 'WebSite',
+			'@id': `${Astro.url.origin}/#website`,
+			name: 'EduGrind',
+			url: Astro.url.origin,
+			description: 'South African universities, APS calculations, bursaries and entry-level jobs.',
+			publisher: { '@id': `${Astro.url.origin}/#organization` },
+		},
+		{
+			'@type': 'WebPage',
+			'@id': `${canonicalUrl}#webpage`,
+			url: canonicalUrl,
+			name: pageLabel,
+			description,
+			isPartOf: { '@id': `${Astro.url.origin}/#website` },
+			about: { '@id': `${Astro.url.origin}/#organization` },
+		},
+		...(routeParts.length > 0 ? [{
+			'@type': 'BreadcrumbList',
+			itemListElement: breadcrumbItems,
+		}] : []),
+		...(Array.isArray(schema) ? schema : [schema]),
+	],
+};
 ---
 
 <!doctype html>
@@ -34,11 +87,26 @@ const pageTitle = title === 'EduGrind' ? title : `${title} | EduGrind`;
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content={description} />
-		{robots && <meta name="robots" content={robots} />}
+		<meta name="robots" content={robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
+		<link rel="canonical" href={canonicalUrl} />
+		<link rel="alternate" hreflang="en-ZA" href={canonicalUrl} />
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="en_ZA" />
+		<meta property="og:site_name" content="EduGrind" />
+		<meta property="og:title" content={pageTitle} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:image" content={socialImage} />
+		<meta property="og:image:alt" content="EduGrind study and career planning" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={pageTitle} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={socialImage} />
 		<meta name="theme-color" content="#ffffff" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<title>{pageTitle}</title>
+		<script type="application/ld+json" set:html={JSON.stringify(baseSchema).replaceAll('<', '\\u003c')} />
 		<script is:inline>
 			try {
 				const savedTheme = localStorage.getItem('edugrind-theme');
