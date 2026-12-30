@@ -76,3 +76,5 @@ create policy "Admins read jobs discovery jobs"
 grant select on table public.starter_jobs to anon, authenticated;
 grant select, insert, update, delete on table public.starter_jobs to authenticated;
 grant select on table public.jobs_discovery_jobs to authenticated;
+grant select, insert, update, delete on table public.starter_jobs to service_role;
+grant select, insert, update, delete on table public.jobs_discovery_jobs to service_role;

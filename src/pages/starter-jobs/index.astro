@@ -13,7 +13,7 @@ const today = new Date().toISOString().slice(0, 10);
 const jobResult = supabase
 	? await supabase
 		.from('starter_jobs')
-		.select('*')
+		.select('id,title,company,location,country,is_remote,job_type,experience_text,description,closing_date,salary_text,application_url')
 		.eq('review_status', 'approved')
 		.eq('is_active', true)
 		.gt('closing_date', today)
@@ -33,7 +33,7 @@ const jobsSchema = {
 		'@type': 'ListItem',
 		position: index + 1,
 		name: job.title,
-		url: job.application_url || job.source_url,
+		url: job.application_url,
 	})),
 };
 ---
@@ -140,14 +140,16 @@ const jobsSchema = {
 								</div>
 							)}
 						</dl>
-						<a
-							class="button button-primary"
-							href={job.application_url || job.source_url}
-							target="_blank"
-							rel="noreferrer"
-						>
-							Apply or check official listing ↗
-						</a>
+						{job.application_url && (
+							<a
+								class="button button-primary"
+								href={job.application_url}
+								target="_blank"
+								rel="noreferrer"
+							>
+								Apply now ↗
+							</a>
+						)}
 					</article>
 				);
 			})}

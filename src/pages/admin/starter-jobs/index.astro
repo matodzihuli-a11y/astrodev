@@ -129,8 +129,33 @@ export const prerender = false;
 									<dd>${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noreferrer">View source</a>` : 'Not provided'}</dd>
 								</div>
 							</dl>
-							<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-								${applicationUrl ? `<a class="button button-primary" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">Application page</a>` : '<span>Application page: Not provided</span>'}
+							<div>
+								<label class="form-field">
+									<span>Source URL</span>
+									<input
+										type="url"
+										value="${sourceUrl ? escapeHtml(sourceUrl) : ''}"
+										data-source-url-input
+										data-job-id="${escapeHtml(job.id)}"
+										required
+									/>
+								</label>
+								<label class="form-field">
+									<span>Application page URL</span>
+									<input
+										type="url"
+										value="${applicationUrl ? escapeHtml(applicationUrl) : ''}"
+										data-application-url-input
+										data-job-id="${escapeHtml(job.id)}"
+										placeholder="https://example.com/careers/apply"
+									/>
+								</label>
+								<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+									${applicationUrl ? `<a class="text-link" href="${escapeHtml(applicationUrl)}" target="_blank" rel="noreferrer">View application page ↗</a>` : ''}
+									<button class="button button-primary" type="button" data-save-urls data-job-id="${escapeHtml(job.id)}">
+										Save URLs
+									</button>
+								</div>
 							</div>
 							<div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:16px;">
 								${job.review_status !== 'approved'
@@ -146,6 +171,56 @@ export const prerender = false;
 						</article>
 					`;
 				}).join('');
+
+				list.querySelectorAll<HTMLButtonElement>('[data-save-urls]').forEach((button) => {
+					button.addEventListener('click', async () => {
+						const id = button.dataset.jobId;
+						if (!id) return;
+
+						const sourceInput = Array.from(
+							list.querySelectorAll<HTMLInputElement>('[data-source-url-input]')
+						).find((input) => input.dataset.jobId === id);
+						const applicationInput = Array.from(
+							list.querySelectorAll<HTMLInputElement>('[data-application-url-input]')
+						).find((input) => input.dataset.jobId === id);
+						if (!sourceInput || !applicationInput) return;
+
+						const sourceUrl = validHttpUrl(sourceInput.value.trim());
+						const applicationUrl = validHttpUrl(applicationInput.value.trim());
+						if (!sourceUrl) {
+							message.textContent = 'Enter a valid HTTP or HTTPS source URL.';
+							sourceInput.focus();
+							return;
+						}
+						if (applicationInput.value.trim() && !applicationUrl) {
+							message.textContent =
+								'Enter a valid HTTP or HTTPS application page URL, or leave it blank.';
+							applicationInput.focus();
+							return;
+						}
+
+						button.disabled = true;
+						message.textContent = 'Updating starter job URLs...';
+						const { error: updateError } = await supabase
+							.from('starter_jobs')
+							.update({
+								source_url: sourceUrl,
+								source_domain: new URL(sourceUrl).hostname,
+								application_url: applicationUrl,
+							})
+							.eq('id', id);
+
+						if (updateError) {
+							message.textContent =
+								`Could not update starter job URLs: ${updateError.message}`;
+							button.disabled = false;
+							return;
+						}
+
+						message.textContent = 'Starter job URLs updated.';
+						await loadJobs();
+					});
+				});
 
 				list.querySelectorAll<HTMLButtonElement>('[data-job-action]').forEach((button) => {
 					button.addEventListener('click', async () => {
